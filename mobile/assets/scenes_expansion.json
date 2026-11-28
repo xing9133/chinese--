@@ -1893,5 +1893,32 @@
         "离别"
       ]
     }
+  ],
+  "links": [
+    {
+      "id": "wanglun",
+      "topics": [
+        "感恩"
+      ]
+    },
+    {
+      "id": "zhiyou",
+      "topics": [
+        "感恩"
+      ]
+    },
+    {
+      "id": "yintao",
+      "topics": [
+        "得失随缘",
+        "顺其自然"
+      ]
+    },
+    {
+      "id": "zhuliguan",
+      "topics": [
+        "知足常乐"
+      ]
+    }
   ]
 }
