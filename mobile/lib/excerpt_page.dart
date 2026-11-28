@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'notes_panel.dart';
 import 'journal_page.dart';
+import 'card_page.dart';
 import 'store.dart';
 
 class ExcerptPage extends StatefulWidget {
@@ -49,6 +50,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
       const SizedBox(height:12),
       const Text('本页为内置精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:poem))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
+      OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(poem:poem))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
       NotesPanel(store:widget.store,cacheKey:key,poem:poem),
     ]));
   }
