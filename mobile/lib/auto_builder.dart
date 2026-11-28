@@ -1,0 +1,120 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'store.dart';
+
+class BuildCancelled implements Exception {}
+class AutoBuilder {
+  AutoBuilder(this.store);
+  final PoetryStore store;
+  bool cancelled=false;
+  static bool running=false;
+  Future<void> init()async{
+    await store.db.execute('CREATE TABLE IF NOT EXISTS auto_scenes(topic TEXT NOT NULL, source_id TEXT NOT NULL REFERENCES source(id), quote TEXT NOT NULL, score INTEGER NOT NULL, PRIMARY KEY(topic,source_id))');
+    await store.db.execute('CREATE INDEX IF NOT EXISTS auto_scenes_rank ON auto_scenes(topic,score DESC,source_id)');
+  }
+  Future<Map<String,List<String>>> rules()async{
+    final raw=jsonDecode(await rootBundle.loadString('assets/scene_rules.json')) as Map;
+    return raw.map((k,v)=>MapEntry(k as String,List<String>.from(v as List)));
+  }
+  static int score(String quote,List<String> words,{bool classic=false}){
+    final n=PoetryStore.normalized(quote).runes.length;
+    if(n<4||n>120||quote.contains('□')||quote.contains('�'))return 0;
+    final terms=words.where((w)=>w.runes.length>=2&&quote.contains(w)).toSet();
+    if(terms.isEmpty)return 0;
+    final longest=terms.map((w)=>w.runes.length).reduce((a,b)=>a>b?a:b);
+    return (35+(longest*7).clamp(0,25).toInt()+((terms.length-1)*8).clamp(0,15).toInt()+(classic?10:0)+(n>=8&&n<=40?8:0)+(RegExp(r'[。！？]$').hasMatch(quote)?7:0)).clamp(0,100).toInt();
+  }
+  Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress})async{
+    if(running)throw StateError('正在构建');
+    if(limit<20||limit>100||threshold<50||threshold>100)throw const FormatException('参数无效');
+    running=true;cancelled=false;
+    try{
+      await init();
+      final all=await rules();
+      final output=<Map<String,Object?>>[];
+      var done=0;
+      for(final entry in all.entries){
+        if(cancelled)throw BuildCancelled();
+        final terms=entry.value.where((w)=>w.runes.length>=2).toSet().toList();
+        final pool=<Map<String,Object?>>[];
+        String last='';
+        if(terms.isNotEmpty){
+          final clause=List.filled(terms.length,'instr(content,?)>0').join(' OR ');
+          while(true){
+            if(cancelled)throw BuildCancelled();
+            final rows=await store.db.rawQuery('SELECT id,author,title,content,EXISTS(SELECT 1 FROM anthology_origin a WHERE a.id=source.id) AS classic FROM source WHERE id>? AND ($clause) ORDER BY id LIMIT 300',[last,...terms]);
+            if(rows.isEmpty)break;
+            last=rows.last['id'] as String;
+            for(final row in rows){
+              final body=row['content'] as String;
+              String best='';int bestScore=0;
+              for(final m in RegExp(r'[^。！？；\n]+[。！？；]?').allMatches(body)){
+                final q=m.group(0)!.trim();
+                final s=score(q,terms,classic:row['classic']==1);
+                if(s>bestScore){best=q;bestScore=s;}
+              }
+              if(bestScore>=threshold)pool.add({'topic':entry.key,'source_id':row['id'],'quote':best,'score':bestScore,'author':row['author'],'title':row['title']});
+            }
+            pool.sort((a,b){final s=(b['score'] as int).compareTo(a['score'] as int);return s!=0?s:(a['source_id'] as String).compareTo(b['source_id'] as String);});
+            if(pool.length>limit*8)pool.removeRange(limit*8,pool.length);
+            await Future<void>.delayed(Duration.zero);
+          }
+        }
+        final authors=<String,int>{},seen=<String>{},works=<String>{};
+        int added=0;
+        for(final row in pool){
+          final author=row['author'] as String;
+          final quote=PoetryStore.normalized(row['quote'] as String);
+          final work=jsonEncode([author,row['title'],quote]);
+          if((authors[author]??0)>=(limit~/5)||seen.contains(quote)||works.contains(work))continue;
+          seen.add(quote);works.add(work);authors[author]=(authors[author]??0)+1;
+          output.add({for(final key in ['topic','source_id','quote','score'])key:row[key]});
+          if(++added>=limit)break;
+        }
+        progress(++done,all.length,output.length);
+      }
+      if(cancelled)throw BuildCancelled();
+      if(output.isEmpty)throw StateError('无合格结果，保留旧库');
+      await replace(output);
+      return output.length;
+    }finally{running=false;}
+  }
+  Future<void> replace(List<Map<String,Object?>> rows)async{
+    await store.db.transaction((txn)async{
+      await txn.delete('auto_scenes');
+      final batch=txn.batch();
+      for(final row in rows)batch.insert('auto_scenes',row);
+      await batch.commit(noResult:true);
+    });
+  }
+  Future<int> importFile(String path)async{
+    if(running)throw StateError('正在构建');
+    running=true;
+    try{
+      await init();
+      final file=File(path);
+      if(await file.length()>15*1024*1024)throw const FormatException('文件过大');
+      final obj=jsonDecode(await file.readAsString());
+      if(obj is! Map||obj['format']!='poetryatlas-auto-scenes'||obj['version']!=1||obj['records'] is! List)throw const FormatException('格式无效');
+      final raw=obj['records'] as List;
+      if(raw.isEmpty||raw.length>15000)throw const FormatException('数量无效');
+      final topics=await rules();
+      final rows=<Map<String,Object?>>[];
+      final seen=<String>{};
+      for(final item in raw){
+        if(item is! Map)throw const FormatException('记录无效');
+        final t=item['topic'],id=item['source_id'],q=item['quote'],s=item['score'];
+        if(t is! String||!topics.containsKey(t)||id is! String||q is! String||s is! int||s<50||s>100||PoetryStore.normalized(q).runes.length<4||q.length>500)throw const FormatException('字段无效');
+        final source=await store.db.query('source',columns:['content'],where:'id=?',whereArgs:[id],limit:1);
+        if(source.isEmpty||!(source.single['content'] as String).contains(q))throw const FormatException('缺少匹配原文，请先导入原文JSONL');
+        if(seen.add(jsonEncode([t,id])))rows.add({'topic':t,'source_id':id,'quote':q,'score':s});
+      }
+      await replace(rows);return rows.length;
+    }finally{running=false;}
+  }
+  Future<List<Map<String,Object?>>> browse(String topic,int offset)async{
+    await init();
+    return store.db.rawQuery('SELECT s.*,a.quote,a.score FROM auto_scenes a JOIN source s ON s.id=a.source_id WHERE a.topic=? ORDER BY a.score DESC,a.source_id LIMIT 50 OFFSET ?',[topic,offset]);
+  }
+}
