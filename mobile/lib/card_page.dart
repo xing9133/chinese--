@@ -1,11 +1,16 @@
 import 'dart:ui' as ui;
+import 'ai.dart';
+import 'ai_usage.dart';
+import 'caption_ai.dart';
+import 'store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
 class PoetryCardPage extends StatefulWidget{
-  const PoetryCardPage({super.key,required this.poem});
+  const PoetryCardPage({super.key,required this.poem,required this.store});
+  final PoetryStore store;
   final Map<String,Object?> poem;
   @override State<PoetryCardPage> createState()=>_PoetryCardPageState();
 }
@@ -15,6 +20,8 @@ class _PoetryCardPageState extends State<PoetryCardPage>{
   final note=TextEditingController();
   String selected='';
   int theme=0;
+  String captionStyle=captionStyles.first;
+  List<String> suggestions=[];
   bool square=false,busy=false;
   static const palettes=[
     [Color(0xfff3efe3),Color(0xff293c35),Color(0xffa13b36)],
@@ -39,6 +46,24 @@ class _PoetryCardPageState extends State<PoetryCardPage>{
       message('请选择原文中的连续摘句（最多120字，标点保持一致）');return false;
     }
     setState(()=>selected=value);return true;
+  }
+  Future<void> suggest()async{
+    if(busy||!updateQuote())return;
+    setState(()=>busy=true);
+    try{
+      final config=await ProviderConfig.load();
+      if(!mounted)return;
+      if(config==null){message('请先配置文本AI接口');return;}
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('生成智能配文？'),
+        content:Text('将当前摘句及个人感悟发送给 ${config.endpoint.host}，可能产生一次费用。'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认'))]));
+      if(yes!=true||!mounted)return;
+      final result=await generateCaptions(widget.store,config,widget.poem,selected,note.text,captionStyle);
+      if(mounted)setState(()=>suggestions=result);
+    }on DailyLimitReached{if(mounted)message('已达到每日AI次数上限');}
+    catch(_){if(mounted)message('生成失败；若已发送请求，可能已计费。');}
+    finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> export()async{
     if(busy||!updateQuote())return;
@@ -84,7 +109,12 @@ class _PoetryCardPageState extends State<PoetryCardPage>{
         await Clipboard.setData(ClipboardData(text:(prefix.isEmpty?'':prefix+'\n\n')+selected+'\n——'+attribution));
         if(mounted)message('已复制朋友圈配文');
       },icon:const Icon(Icons.copy),label:const Text('复制朋友圈配文')),
-      const Text('图片与文字在本地生成，不调用模型。'),
+      const Divider(),
+      const Text('可选：AI智能配文'),
+      DropdownButton<String>(value:captionStyle,items:[for(final s in captionStyles)DropdownMenuItem(value:s,child:Text(s))],onChanged:busy?null:(v)=>setState(()=>captionStyle=v??captionStyles.first)),
+      OutlinedButton.icon(onPressed:busy?null:suggest,icon:const Icon(Icons.auto_awesome),label:const Text('生成3条现代配文')),
+      for(final s in suggestions)Card(child:ListTile(title:Text(s),trailing:const Icon(Icons.check),onTap:busy?null:()=>setState(()=>note.text=s))),
+      const Text('选中配文后可编辑并复制，真实摘句与出处由本地附加。普通卡片不调用模型。'),
     ]));
   }
 }
