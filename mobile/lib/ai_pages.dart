@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'ai.dart';
+import 'ai_usage.dart';
+import 'voice_input.dart';
 import 'store.dart';
 
 class ProviderSettings extends StatefulWidget{
@@ -55,13 +57,13 @@ class FreeSeek extends StatefulWidget{
 }
 class _FreeSeekState extends State<FreeSeek>{
   late final TextEditingController query;
-  bool busy=false;
+  bool busy=false,voiceActive=false;
   String status='';
   List<Map<String,Object?>> rows=[];
   @override void initState(){super.initState();query=TextEditingController(text:widget.initialQuery);}
   @override void dispose(){query.dispose();super.dispose();}
   Future<void> run(bool ai)async{
-    if(busy)return;
+    if(busy||voiceActive)return;
     final input=query.text.trim();
     if(input.isEmpty)return;
     setState(()=>busy=true);
@@ -85,14 +87,16 @@ class _FreeSeekState extends State<FreeSeek>{
         final result=await seekAI(widget.store,config,input);
         if(mounted)setState((){rows=result.rows;status='已核验 ${rows.length} 条 · 未核验 ${result.rejected} 条；Token: ${result.usage['total_tokens']??'未报告'}';});
       }
-    }catch(_){if(mounted)setState(()=>status=ai?'AI请求或核验失败，可能已产生费用。请检查接口和模型。':'本地检索失败，请检查输入。');}
+    }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI请求上限，可在我的 → AI用量与限额中调整。');}
+    catch(_){if(mounted)setState(()=>status=ai?'AI请求或核验失败，可能已产生费用。请检查接口和模型。':'本地检索失败，请检查输入。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('自由寻诗'),actions:[IconButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings))]),body:ListView(padding:const EdgeInsets.all(16),children:[
-    TextField(controller:query,enabled:!busy,minLines:3,maxLines:6,maxLength:2000,decoration:const InputDecoration(hintText:'描述特殊心境、经历或感悟；本地搜索请使用具体关键字。')),
+    TextField(controller:query,enabled:!busy&&!voiceActive,minLines:3,maxLines:6,maxLength:2000,decoration:const InputDecoration(hintText:'描述特殊心境、经历或感悟；本地搜索请使用具体关键字。')),
+    VoiceInput(enabled:!busy,onListening:(v){if(mounted)setState(()=>voiceActive=v);},onResult:(s){if(mounted)query.text=s.length>2000?s.substring(0,2000):s;}),
     Wrap(spacing:8,children:[
-      OutlinedButton(onPressed:busy?null:()=>run(false),child:const Text('本地搜索')),
-      FilledButton.icon(onPressed:busy?null:()=>run(true),icon:const Icon(Icons.auto_awesome),label:const Text('AI全局寻诗')),
+      OutlinedButton(onPressed:busy||voiceActive?null:()=>run(false),child:const Text('本地搜索')),
+      FilledButton.icon(onPressed:busy||voiceActive?null:()=>run(true),icon:const Icon(Icons.auto_awesome),label:const Text('AI全局寻诗')),
     ]),
     if(busy)const LinearProgressIndicator(),
     Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(status)),
