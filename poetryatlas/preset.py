@@ -1,0 +1,97 @@
+"""Build an install-ready, source-verified machine-selected preset from upstream SQLite.
+Never modifies upstream or marks machine selection as human reviewed."""
+import argparse
+import hashlib
+import json
+import re
+import sqlite3
+from collections import Counter
+from pathlib import Path
+from .featured import baseline, identity
+from .curate import normalize
+from .storage import fingerprint
+from .auto_featured import rank_score
+import heapq
+
+def build(db, root, limit=50, threshold=65):
+    records, topics = baseline(root)
+    rules = json.loads((root / "mobile/assets/scene_rules.json").read_text(encoding="utf-8"))
+    if set(rules) != set(topics):
+        raise ValueError("topic mismatch")
+    output = []
+    originals = {}
+    counts = {}
+    for topic, words in rules.items():
+        words = sorted({w for w in words if len(w) >= 2})
+        known = {(records[i]["author"], records[i]["title"]) for i in topics[topic]}
+        quota = max(0, limit - len(known))
+        authors = Counter()
+        pool = []
+        if quota and words:
+            clause = " OR ".join("instr(p.content,?)>0" for _ in words)
+            sql = ("SELECT p.id,p.title,p.content,p.anthology,a.name,d.name FROM poems_zh_hans p "
+                   "LEFT JOIN authors_zh_hans a ON a.id=p.author_id "
+                   "LEFT JOIN dynasties_zh_hans d ON d.id=p.dynasty_id WHERE " + clause)
+            for upstream_id,title,raw,classic,author,dynasty in db.execute(sql, words):
+                if not all(isinstance(v,str) and v.strip() for v in (title,author,dynasty)):
+                    continue
+                if (author,title) in known or len(title)>250 or len(author)>100 or len(dynasty)>40:
+                    continue
+                try:
+                    parts=json.loads(raw)
+                except (ValueError,TypeError):
+                    continue
+                if not isinstance(parts,list) or not parts or not all(isinstance(v,str) for v in parts):
+                    continue
+                body="\n".join(parts)
+                if len(body)>500000: continue
+                best=None
+                for m in re.finditer(r"[^。！？；\n]+[。！？；]?",body):
+                    quote=m.group().strip()
+                    if len(quote)>500: continue
+                    score=rank_score({"quote":quote,"matched_terms":words},bool(classic))
+                    if score>=threshold and (best is None or score>best[0]):
+                        best=(score,quote)
+                if best is None: continue
+                poem=dict(title=title,author=author,dynasty=dynasty,content=body)
+                ident=fingerprint(poem)
+                row=dict(poem,id=ident)
+                item=(best[0],upstream_id, best[1],row)
+                if len(pool)<limit*12: heapq.heappush(pool,item)
+                elif item[:2]>pool[0][:2]: heapq.heapreplace(pool,item)
+        selected=0
+        quotes={normalize(records[i]["quote"]) for i in topics[topic]}
+        for score,_,quote,poem in sorted(pool,key=lambda x:(-x[0],x[1])):
+            key=(poem["author"],poem["title"])
+            if key in known or normalize(quote) in quotes or authors[key[0]]>=max(3,limit//5):
+                continue
+            known.add(key); quotes.add(normalize(quote)); authors[key[0]]+=1
+            originals[poem["id"]]=poem
+            output.append(dict(topic=topic,source_id=poem["id"],quote=quote,score=score))
+            selected+=1
+            if selected>=quota: break
+        counts[topic]=dict(existing=len(known)-selected,added=selected,total=len(known),target=limit)
+        print(topic,counts[topic],flush=True)
+    return dict(format="poetryatlas-bundled-preset",version=1,mode="automatic_unreviewed",
+                records=output,originals=list(originals.values()),coverage=counts)
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--db",required=True)
+    p.add_argument("--output",required=True)
+    p.add_argument("--limit",type=int,default=50)
+    p.add_argument("--threshold",type=int,default=65)
+    a=p.parse_args()
+    if not 1<=a.limit<=50 or not 50<=a.threshold<=100: p.error("invalid parameters")
+    root=Path(__file__).resolve().parent.parent
+    with sqlite3.connect(Path(a.db).resolve().as_uri()+"?mode=ro",uri=True) as db:
+        result=build(db,root,a.limit,a.threshold)
+    if not result["records"]: raise ValueError("no qualifying preset records")
+    raw=json.dumps(result,ensure_ascii=False,separators=(",",":"))
+    if len(raw.encode())>30*1024*1024: raise ValueError("preset exceeds 30 MiB")
+    Path(a.output).write_text(raw,encoding="utf-8")
+    print(json.dumps({"added":len(result["records"]),"distinct_originals":len(result["originals"]),
+                      "topics_at_target":sum(x["total"]>=a.limit for x in result["coverage"].values()),
+                      "sha256":hashlib.sha256(raw.encode()).hexdigest()},ensure_ascii=False))
+
+if __name__=="__main__": main()
