@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'ai.dart';
+import 'ai_usage.dart';
 import 'notes.dart';
 import 'store.dart';
 
@@ -40,7 +41,8 @@ class _NotesPanelState extends State<NotesPanel>{
       if(approved!=true||!mounted)return;
       final value=await generateNotes(widget.store,config,widget.cacheKey,widget.poem,refresh:refresh);
       if(mounted)setState((){record=value;status='已保存至本地，后续阅读无需联网';});
-    }catch(_){if(mounted)setState(()=>status='生成失败，可能已计费；旧缓存仍保留。');}
+    }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI请求上限，已有缓存仍可阅读');}
+    catch(_){if(mounted)setState(()=>status='生成失败，可能已计费；旧缓存仍保留。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context){
