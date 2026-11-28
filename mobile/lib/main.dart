@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'store.dart';
+import 'anthology.dart';
+import 'anthology_page.dart';
 import 'scene_browser.dart';
 import 'scene_pack.dart';
 import 'scenes.dart';
@@ -21,6 +23,7 @@ Future<void> main() async {
   try {
     final store = await PoetryStore.open();
     await initializeScenePacks(store);
+    await installAnthology(store);
     runApp(PoetryApp(store: store));
   } catch (_) {
     runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('本地诗词库初始化失败，请重启应用。')))));
@@ -159,6 +162,8 @@ class Today extends StatelessWidget {
     FilledButton.icon(onPressed:()=>openSearch(context),icon:const Icon(Icons.auto_awesome),label:const Text('自由寻诗 · AI')),
     const SizedBox(height:20),
     OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>VisionPage(store:store,openPoem:(row)=>openPoem(context,row)))),icon:const Icon(Icons.photo_camera_outlined),label:const Text('以图寻诗')),
+    const SizedBox(height:20),
+    Card(child:ListTile(leading:const Icon(Icons.library_books),title:const Text('经典选本'),subtitle:const Text('唐诗三百首 · 水墨唐诗 · 离线阅读'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AnthologyPage(store:store,openPoem:(row)=>openPoem(context,row)))))),
     const SizedBox(height:20),
     const Text('每日诗词'),
     FutureBuilder<Map<String,Object?>?>(future:store.daily(),builder:(context,snapshot){
