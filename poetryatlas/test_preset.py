@@ -2,8 +2,8 @@ import json
 import sqlite3
 import unittest
 from pathlib import Path
-from .preset import build, preset_score
-from .storage import fingerprint
+from poetryatlas.preset import build, preset_score
+from poetryatlas.storage import fingerprint
 
 class PresetTests(unittest.TestCase):
     def test_title_corroboration_keeps_original_match_requirement(self):
