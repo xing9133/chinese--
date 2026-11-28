@@ -36,21 +36,24 @@ def reserve(db, price, daily, model, count):
     except BaseException:
         db.rollback(); raise
 
-def run(db, args, call=request_batch):
+def run(db, args, call=request_batch, stop=None):
+    stopped = lambda: stop is not None and stop.is_set()
     ledger(db)
     count=0; saved_total=0; failed=set()
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        while count<args.max_calls:
+        while count<args.max_calls and not stopped():
             rows=[r for r in pending(db,args.batch*args.workers+len(failed)) if r["id"] not in failed]
             if not rows: break
             jobs=[]
             for batch in split_batches(rows,args.batch,args.chars):
-                if len(jobs)>=args.workers or count>=args.max_calls: break
+                if len(jobs)>=args.workers or count>=args.max_calls or stopped(): break
                 ident=reserve(db,args.price,args.daily,args.model,len(batch))
                 if ident is None: break
                 count+=1
                 jobs.append((ident,batch,pool.submit(call,args.base,args.model,args.key,batch,args.max_tokens,args.timeout)))
-                if args.interval: time.sleep(args.interval)
+                if args.interval:
+                    if stop is None: time.sleep(args.interval)
+                    else: stop.wait(args.interval)
             if not jobs: break
             for ident,batch,future in jobs:
                 lookup={r["id"]:r for r in batch}; seen=set(); status="failed"
