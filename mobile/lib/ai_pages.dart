@@ -4,6 +4,7 @@ import 'ai_usage.dart';
 import 'voice_input.dart';
 import 'store.dart';
 import 'semantic_service.dart';
+import 'semantic_rerank.dart';
 
 class ProviderSettings extends StatefulWidget{
   const ProviderSettings({super.key,this.vision=false});
@@ -61,13 +62,17 @@ class _FreeSeekState extends State<FreeSeek>{
   bool busy=false,voiceActive=false;
   String status='';
   List<Map<String,Object?>> rows=[];
+  List<Map<String,Object?>> semanticOriginal=[];
+  String semanticQuery='';
+  bool reranked=false;
+  bool get canRerank=>semanticOriginal.length>=2&&query.text.trim()==semanticQuery;
   @override void initState(){super.initState();query=TextEditingController(text:widget.initialQuery);}
   @override void dispose(){query.dispose();super.dispose();}
   Future<void> run(bool ai)async{
     if(busy||voiceActive)return;
     final input=query.text.trim();
     if(input.isEmpty)return;
-    setState(()=>busy=true);
+    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;});
     try{
       if(!ai){
         if(input.length>300)throw const FormatException('本地检索请使用300字符以内的关键字');
@@ -96,7 +101,7 @@ class _FreeSeekState extends State<FreeSeek>{
     if(busy||voiceActive)return;
     final input=query.text.trim();
     if(input.isEmpty||input.runes.length>200){setState(()=>status='请输入1–200字符的描述（与上游向量服务限制一致）');return;}
-    setState(()=>busy=true);
+    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;});
     try{
       final base=await SemanticService.load();
       final host=SemanticService.endpoint(base,input).host;
@@ -106,6 +111,7 @@ class _FreeSeekState extends State<FreeSeek>{
       final result=await SemanticService.search(widget.store,base,input);
       if(mounted)setState((){
         rows=result.rows;
+        semanticOriginal=List.of(result.rows);semanticQuery=input;
         status='服务返回有效候选 ${result.candidateCount} 条 · 本地核验 ${rows.length} 条 · 未核验 ${result.rejected} 条';
         if(result.candidateCount==0)status+='；服务没有返回候选。';
         else if(rows.isEmpty)status+='；请检查本地完整诗库和版本是否一致。';
@@ -113,15 +119,37 @@ class _FreeSeekState extends State<FreeSeek>{
     }catch(e){if(mounted)setState((){rows=[];status=e is StateError?e.message.toString():'语义检索失败，请检查服务地址、网络及完整诗库。';});}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> rerank()async{
+    if(busy||voiceActive||!canRerank||reranked)return;
+    final original=List<Map<String,Object?>>.of(semanticOriginal);
+    final input=semanticQuery;
+    setState(()=>busy=true);
+    try{
+      final config=await ProviderConfig.load();
+      if(!mounted)return;
+      if(config==null){setState(()=>status='请先配置DeepSeek或兼容文本模型接口；原排序保留。');return;}
+      final n=original.length<SemanticRerank.maxCandidates?original.length:SemanticRerank.maxCandidates;
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认AI精准重排'),content:Text('将本次描述与前 $n 首已核验诗词（每首最多600字）发送至 ${config.endpoint.host}，使用模型 ${config.model}。可能产生一次API费用，计入每日AI限额。不发送日记、收藏历史或其他个人资料。其余候选保持原顺序。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认重排'))]));
+      if(yes!=true||!mounted)return;
+      final result=await SemanticRerank.rank(widget.store,config,input,original);
+      if(mounted)setState((){rows=result;reranked=true;status='AI已重排前 $n 首核验作品；其余候选保留原序。AI相关性判断未经人工审核。';});
+    }on DailyLimitReached{if(mounted)setState(()=>status='已达每日AI次数上限；原排序保留。');}
+    catch(_){if(mounted)setState(()=>status='重排失败，原排序保留；请求可能已计费。');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('自由寻诗'),actions:[IconButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings))]),body:ListView(padding:const EdgeInsets.all(16),children:[
-    TextField(controller:query,enabled:!busy&&!voiceActive,minLines:3,maxLines:6,maxLength:2000,decoration:const InputDecoration(hintText:'描述特殊心境、经历或感悟；本地搜索请使用具体关键字。')),
-    VoiceInput(enabled:!busy,onListening:(v){if(mounted)setState(()=>voiceActive=v);},onResult:(s){if(mounted)query.text=s.length>2000?s.substring(0,2000):s;}),
+    TextField(controller:query,onChanged:(_)=>setState((){}),enabled:!busy&&!voiceActive,minLines:3,maxLines:6,maxLength:2000,decoration:const InputDecoration(hintText:'描述特殊心境、经历或感悟；本地搜索请使用具体关键字。')),
+    VoiceInput(enabled:!busy,onListening:(v){if(mounted)setState(()=>voiceActive=v);},onResult:(s){if(mounted)setState(()=>query.text=s.length>2000?s.substring(0,2000):s);}),
     Wrap(spacing:8,children:[
       OutlinedButton(onPressed:busy||voiceActive?null:()=>run(false),child:const Text('本地搜索')),
       TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('实验性语义服务设置')),
       FilledButton.icon(onPressed:busy||voiceActive?null:()=>run(true),icon:const Icon(Icons.auto_awesome),label:const Text('AI全局寻诗')),
     ]),
     ExpansionTile(title:const Text('可选联网语义检索（实验性）'),subtitle:const Text('公开站点尚未确认支持BGE-M3；不影响离线功能'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
+    if(canRerank)Wrap(spacing:8,children:[
+      FilledButton.tonalIcon(onPressed:busy||voiceActive||reranked?null:rerank,icon:const Icon(Icons.sort),label:const Text('AI精准重排')),
+      if(reranked)TextButton(onPressed:busy||voiceActive?null:()=>setState((){rows=List.of(semanticOriginal);reranked=false;status='已恢复语义服务原始排序。';}),child:const Text('恢复原排序')),
+    ]),
     if(busy)const LinearProgressIndicator(),
     Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(status)),
     for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Text('${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),onTap:()=>widget.openPoem(row))),
