@@ -145,14 +145,17 @@ class Today extends StatelessWidget {
     Card(child:ListTile(
       leading:const Icon(Icons.auto_stories),
       title:const Text('人生百境'),
-      subtitle:const Text('10大类 · 100种情境，离线预览经典名句'),
+      subtitle:Text('${sceneGroups.length}大类 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.length)}种情境 · ${classics.length}条精选摘句'),
       trailing:const Icon(Icons.chevron_right),
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneBrowser(
         store:store,
         openPoem:(row)=>openPoem(context,row),
         openSearch:(query)=>openSearch(context,query),
       ))))),
-    const SizedBox(height:20),
+    Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Wrap(spacing:8,runSpacing:4,children:[
+      for(var i=0;i<sceneGroups.length;i++)ActionChip(label:Text(sceneGroups[i].name),onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneBrowser(store:store,initialGroup:i,openPoem:(row)=>openPoem(context,row),openSearch:(query)=>openSearch(context,query))))),
+    ])),
+    const SizedBox(height:12),
     FilledButton.icon(onPressed:()=>openSearch(context),icon:const Icon(Icons.auto_awesome),label:const Text('自由寻诗 · AI')),
     const SizedBox(height:20),
     OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>VisionPage(store:store,openPoem:(row)=>openPoem(context,row)))),icon:const Icon(Icons.photo_camera_outlined),label:const Text('以图寻诗')),
