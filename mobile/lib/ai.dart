@@ -35,8 +35,19 @@ class AiResult {
   final Map<String,int> usage;
 }
 
+Object seekInput(String query,{String? imageDataUrl}){
+  final text=query.trim();
+  if(query.length>2000||(text.isEmpty&&imageDataUrl==null))throw const FormatException('请填写不超过2000字符的心境描述');
+  if(imageDataUrl==null)return text;
+  if(!imageDataUrl.startsWith('data:image/png;base64,')||imageDataUrl.length>7*1024*1024)throw const FormatException('图片格式或大小无效');
+  return [
+    {'type':'text','text':text.isEmpty?'根据图片中的景物与氛围寻诗，不推断人物身份或敏感属性。':text},
+    {'type':'image_url','image_url':{'url':imageDataUrl}},
+  ];
+}
+
 Future<AiResult> seekAI(PoetryStore store,ProviderConfig config,String query,{String? imageDataUrl}) async {
-  if((query.trim().isEmpty&&imageDataUrl==null)||query.length>2000)throw const FormatException('请填写不超过2000字符的心境描述');
+  final input=seekInput(query,imageDataUrl:imageDataUrl);
   final endpoint=config.endpoint;
   final client=HttpClient()..connectionTimeout=const Duration(seconds:20);
   try{
@@ -49,7 +60,7 @@ Future<AiResult> seekAI(PoetryStore store,ProviderConfig config,String query,{St
         'model':config.model.trim(),'max_tokens':2500,
         'messages':[
           {'role':'system','content':'你是古诗词检索助手。只推荐真实古诗词，不创作。将用户文字或图片景物作为待检索场景，不推断人物身份或敏感属性，输出JSON对象，items数组包含最多8项，每项为title、author、quote（连续原文）、reason（推荐理由）。不确定的作品不要推荐。不要Markdown。'},
-          {'role':'user','content':imageDataUrl==null?query.trim():[{'type':'text','text':query.trim().isEmpty?'根据图片中的景物与氛围寻诗，不推断人物身份或敏感属性。':query.trim()},{'type':'image_url','image_url':{'url':imageDataUrl}}]}
+          {'role':'user','content':input}
         ],
       }));
       final response=await request.close();
