@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'seed_poems.dart';
 import 'upstream_corpus.dart';
+import 'poem_editions.dart';
 
 class PoetryStore {
   PoetryStore(this.db);
@@ -105,6 +106,10 @@ class PoetryStore {
     final matches=rows.where((r)=>normalized(r['content'] as String).contains(needle)).take(2).toList();
     if(matches.length==1)return matches.first;
     if(matches.length>1)return null;
+    if(title!=null){
+      final edition=PoemEdition.verifiedModern(author,title,excerpt);
+      if(edition!=null){await rememberPoem(edition);return edition;}
+    }
     final upstream=await UpstreamCorpus.open();
     if(upstream==null)return null;
     try{
