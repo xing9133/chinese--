@@ -9,15 +9,20 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
-def model_list(base,key,timeout=30):
+def endpoint(base,path):
     url=urlsplit(base)
     if not url.hostname or url.username or url.password or url.query or url.fragment:
         raise ValueError("invalid base URL")
     if url.scheme!="https" and not (url.scheme=="http" and url.hostname in ("localhost","127.0.0.1","::1")):
         raise ValueError("use HTTPS for remote providers")
-    req=urllib.request.Request(base.rstrip("/")+"/models",headers={"Authorization":"Bearer "+key,"Accept":"application/json"})
+    return base.rstrip("/")+"/"+path.lstrip("/")
+
+def model_list(base,key,timeout=30):
+    req=urllib.request.Request(endpoint(base,"models"),headers={"Authorization":"Bearer "+key,"Accept":"application/json"})
     with urllib.request.build_opener(NoRedirect()).open(req,timeout=timeout) as response:
-        result=json.loads(response.read(4*1024*1024+1))
+        data=response.read(4*1024*1024+1)
+    if len(data)>4*1024*1024: raise ValueError("models response too large")
+    result=json.loads(data)
     if not isinstance(result.get("data"),list): raise ValueError("unexpected models response")
     return sorted({r["id"] for r in result["data"] if isinstance(r,dict) and isinstance(r.get("id"),str)})
 
