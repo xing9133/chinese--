@@ -73,9 +73,10 @@ class _FreeSeekState extends State<FreeSeek>{
         final config=await ProviderConfig.load();
         if(!mounted)return;
         if(config==null){setState(()=>status='请先配置AI接口');return;}
-        if(await widget.store.count()==0){if(mounted)setState(()=>status='请先导入原始诗词库，才能核验AI推荐。');return;}
+        final corpusCount=await widget.store.count();
+        if(corpusCount==0){if(mounted)setState(()=>status='请先导入原始诗词库，才能核验AI推荐。');return;}
         if(!mounted)return;
-        final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认联网寻诗'),content:Text('将本次描述发送至 ${config.endpoint.host}，可能产生一次API费用。'),actions:[
+        final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认联网寻诗'),content:Text('将本次描述发送至 ${config.endpoint.host}，可能产生一次API费用。当前本地共 $corpusCount 首，仅能核验已收录作品；诗库越小，可能漏掉越多真实推荐。'),actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认调用')),
         ]));
