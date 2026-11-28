@@ -6,6 +6,7 @@ import sys
 import urllib.request
 from decimal import Decimal
 from .storage import connect, import_poems, pending, save
+from .providers import endpoint, NoRedirect
 
 VERSION = "v1"
 PROMPT = """你是古典文学数据编辑。逐条处理输入诗词，不修改原文，不虚构典故。
@@ -23,9 +24,9 @@ def request_batch(base, model, key, rows, max_tokens, timeout):
     body = json.dumps({"model":model,"messages":[{"role":"system","content":PROMPT},
         {"role":"user","content":json.dumps(rows,ensure_ascii=False)}],
         "max_tokens":max_tokens},ensure_ascii=False).encode()
-    req = urllib.request.Request(base.rstrip("/")+"/chat/completions", data=body,
+    req = urllib.request.Request(endpoint(base,"chat/completions"), data=body,
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
-    with urllib.request.urlopen(req,timeout=timeout) as response:
+    with urllib.request.build_opener(NoRedirect()).open(req,timeout=timeout) as response:
         result=json.load(response)
     choice=result["choices"][0]
     if choice.get("finish_reason") == "length":
