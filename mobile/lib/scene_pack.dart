@@ -38,6 +38,25 @@ ScenePack applyScenePack(SceneCatalog base,String raw){
   if(records is! List||links is! List||records.length>10000||links.length>10000)throw const FormatException('精选包记录无效');
   final excerpts=Map<String,ClassicExcerpt>.of(base.excerpts);
   final topics=<String,Set<String>>{for(final group in base.groups)for(final s in group.scenes)s.name:s.ids.toSet()};
+  final groups=<String,List<String>>{for(final g in base.groups)g.name:g.scenes.map((s)=>s.name).toList()};
+  final additions=obj['groups']??[];
+  if(additions is! List||additions.length>30)throw const FormatException('分类格式无效');
+  for(final group in additions){
+    if(group is! Map)throw const FormatException('分类无效');
+    final name=_text(group['name'],100);
+    if(groups.containsKey(name))throw const FormatException('分类名称冲突');
+    final names=group['topics'];
+    if(names is! List||names.isEmpty||names.length>50)throw const FormatException('主题列表无效');
+    final added=<String>[];
+    for(final value in names){
+      final topic=_text(value,100);
+      if(topics.containsKey(topic))throw const FormatException('主题名称冲突');
+      topics[topic]=<String>{};
+      added.add(topic);
+    }
+    groups[name]=added;
+  }
+  if(topics.length>1000)throw const FormatException('主题总数超过限制');
   void attach(String id,dynamic values){
     if(values is! List||values.isEmpty||values.length>100)throw const FormatException('主题关联无效');
     for(final value in values){
@@ -61,9 +80,10 @@ ScenePack applyScenePack(SceneCatalog base,String raw){
     if(!excerpts.containsKey(id))throw const FormatException('名句不存在');
     attach(id,item['topics']);
   }
+  if(topics.values.any((ids)=>ids.isEmpty))throw const FormatException('主题没有诗词');
   return ScenePack(packId,SceneCatalog(excerpts,[
-    for(final g in base.groups)SceneGroup(g.name,List.unmodifiable([
-      for(final s in g.scenes)Scene(s.name,List.unmodifiable(topics[s.name]!)),
+    for(final g in groups.entries)SceneGroup(g.key,List.unmodifiable([
+      for(final name in g.value)Scene(name,List.unmodifiable(topics[name]!)),
     ])),
   ]));
 }
