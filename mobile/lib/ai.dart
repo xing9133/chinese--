@@ -23,9 +23,9 @@ class ProviderConfig {
   }
   Future<void> save({bool vision=false}) async {
     endpoint;
-    await _storage.write(key:'poetry_provider_v1',value:jsonEncode({'base':base.trim(),'model':model.trim(),'key':key.trim()}));
+    await _storage.write(key:vision?'poetry_vision_v1':'poetry_provider_v1',value:jsonEncode({'base':base.trim(),'model':model.trim(),'key':key.trim()}));
   }
-  static Future<void> clear({bool vision=false})=>_storage.delete(key:'poetry_provider_v1');
+  static Future<void> clear({bool vision=false})=>_storage.delete(key:vision?'poetry_vision_v1':'poetry_provider_v1');
 }
 
 class AiResult {
