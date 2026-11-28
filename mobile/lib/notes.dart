@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'ai_usage.dart';
 import 'ai.dart';
 import 'store.dart';
 
@@ -36,29 +36,13 @@ Future<Map<String,Object?>> generateNotes(PoetryStore store,ProviderConfig confi
     if(latest!=null&&!refresh)return latest;
     final text=poem['content'];
     if(text is! String||text.trim().isEmpty||text.length>12000)throw const FormatException('原文为空或过长');
-    final client=HttpClient()..connectionTimeout=const Duration(seconds:20);
+    final input={for(final k in ['title','author','dynasty','content','scope']) k:poem[k]};
+    final response=await trackedCompletion(store,endpoint:config.endpoint,key:config.key.trim(),model:config.model.trim(),kind:'appreciation',messages:[
+      {'role':'system','content':'你是古典文学助教。只分析输入的真实原文，若scope为excerpt，仅解读摘句，不补写全诗。不虚构创作背景、史料或作者意图，不确定时明确说明。输出JSON对象：translation、background、appreciation、techniques、life_insight、uncertainties为非空字符串；themes、emotions、scenes、imagery为字符串数组。现代启发与历史事实分开，不要Markdown。'},
+      {'role':'user','content':jsonEncode(input)},
+    ]);
     Map<String,dynamic> payload;
     Map<String,int> usage;
-    try{
-      final response=await (()async{
-        final request=await client.postUrl(config.endpoint);
-        request.followRedirects=false;
-        request.headers.set(HttpHeaders.authorizationHeader,'Bearer ${config.key.trim()}');
-        request.headers.contentType=ContentType.json;
-        final input={for(final k in ['title','author','dynasty','content','scope']) k:poem[k]};
-        request.write(jsonEncode({'model':config.model.trim(),'max_tokens':2500,'messages':[
-          {'role':'system','content':'你是古典文学助教。只分析输入的真实原文，若scope为excerpt，仅解读摘句，不补写全诗。不虚构创作背景、史料或作者意图，不确定时明确说明。输出JSON对象：translation、background、appreciation、techniques、life_insight、uncertainties为非空字符串；themes、emotions、scenes、imagery为字符串数组。现代启发与历史事实分开，不要Markdown。'},
-          {'role':'user','content':jsonEncode(input)},
-        ]}));
-        final res=await request.close();
-        if(res.statusCode!=200)throw HttpException('HTTP ${res.statusCode}');
-        final bytes=<int>[];
-        await for(final chunk in res){
-          if(bytes.length+chunk.length>2*1024*1024)throw const FormatException('响应过大');
-          bytes.addAll(chunk);
-        }
-        return jsonDecode(utf8.decode(bytes)) as Map<String,dynamic>;
-      })().timeout(const Duration(seconds:120),onTimeout:(){client.close(force:true);throw const HttpException('请求超时');});
       final choice=(response['choices'] as List).first as Map;
       if(choice['finish_reason']=='length')throw const FormatException('输出截断');
       payload=validateNotes(jsonDecode((choice['message'] as Map)['content'] as String));
@@ -69,7 +53,6 @@ Future<Map<String,Object?>> generateNotes(PoetryStore store,ProviderConfig confi
           final v=reported[k];if(v is int&&v>=0)usage[k]=v;
         }
       }
-    }finally{client.close(force:true);}
     await store.saveNotes(cacheKey,payload,config.model.trim(),usage);
     return (await store.notes(cacheKey))!;
   }finally{_inflight.remove(cacheKey);}
