@@ -35,13 +35,14 @@ jobs:
           p=Path('mobile/android/app/src/main/AndroidManifest.xml')
           manifest=p.read_text()
           manifest=manifest.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application android:allowBackup="false" android:usesCleartextTraffic="false"', 1)
+          manifest=manifest.replace('<application', '<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n    <application', 1)
           manifest=manifest.replace('android:label="poetry_atlas"', 'android:label="诗境"')
           p.write_text(manifest, encoding='utf-8')
           gradle=Path('mobile/android/app/build.gradle.kts')
           if not gradle.exists(): raise RuntimeError("Unexpected Android scaffold")
           source=gradle.read_text()
           if 'minSdk = flutter.minSdkVersion' not in source: raise RuntimeError("Unexpected minSdk configuration")
-          gradle.write_text(source.replace('minSdk = flutter.minSdkVersion','minSdk = 23'),encoding='utf-8')
+          gradle.write_text(source.replace('minSdk = flutter.minSdkVersion','minSdk = maxOf(23, flutter.minSdkVersion)'),encoding='utf-8')
           PY
       - name: Resolve Flutter dependencies
         working-directory: mobile
