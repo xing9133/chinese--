@@ -13,6 +13,10 @@ class AutoBuilder {
     await store.db.execute('CREATE TABLE IF NOT EXISTS auto_scenes(topic TEXT NOT NULL, source_id TEXT NOT NULL REFERENCES source(id), quote TEXT NOT NULL, score INTEGER NOT NULL, PRIMARY KEY(topic,source_id))');
     await store.db.execute('CREATE INDEX IF NOT EXISTS auto_scenes_rank ON auto_scenes(topic,score DESC,source_id)');
   }
+  Future<void> initDraft()async{
+    await store.db.execute('CREATE TABLE IF NOT EXISTS auto_draft(topic TEXT NOT NULL, source_id TEXT NOT NULL REFERENCES source(id), quote TEXT NOT NULL, score INTEGER NOT NULL, PRIMARY KEY(topic,source_id))');
+    await store.db.execute('CREATE TABLE IF NOT EXISTS auto_checkpoint(id INTEGER PRIMARY KEY CHECK(id=1), signature TEXT NOT NULL, done INTEGER NOT NULL)');
+  }
   Future<Map<String,List<String>>> rules()async{
     final raw=jsonDecode(await rootBundle.loadString('assets/scene_rules.json')) as Map;
     return raw.map((k,v)=>MapEntry(k as String,List<String>.from(v as List)));
@@ -32,9 +36,22 @@ class AutoBuilder {
     try{
       await init();
       final all=await rules();
-      final output=<Map<String,Object?>>[];
+      await initDraft();
+      final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
+      final signature=jsonEncode([1,limit,threshold,sourceState,all]);
+      final checkpoint=await store.db.query('auto_checkpoint',where:'id=1');
       var done=0;
-      for(final entry in all.entries){
+      if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature){
+        done=checkpoint.single['done'] as int;
+      }else{
+        await store.db.transaction((txn)async{
+          await txn.delete('auto_draft');await txn.delete('auto_checkpoint');
+          await txn.insert('auto_checkpoint',{'id':1,'signature':signature,'done':0});
+        });
+      }
+      final output=(await store.db.query('auto_draft')).toList();
+      progress(done,all.length,output.length);
+      for(final entry in all.entries.skip(done)){
         if(cancelled)throw BuildCancelled();
         final terms=entry.value.where((w)=>w.runes.length>=2).toSet().toList();
         final pool=<Map<String,Object?>>[];
@@ -72,11 +89,19 @@ class AutoBuilder {
           output.add({for(final key in ['topic','source_id','quote','score'])key:row[key]});
           if(++added>=limit)break;
         }
+        if(cancelled)throw BuildCancelled();
+        await store.db.transaction((txn)async{
+          final batch=txn.batch();
+          for(final row in output.where((r)=>r['topic']==entry.key))batch.insert('auto_draft',row);
+          await batch.commit(noResult:true);
+          await txn.update('auto_checkpoint',{'done':done+1},where:'id=1');
+        });
         progress(++done,all.length,output.length);
       }
       if(cancelled)throw BuildCancelled();
       if(output.isEmpty)throw StateError('无合格结果，保留旧库');
       await replace(output);
+      await store.db.transaction((txn)async{await txn.delete('auto_checkpoint');await txn.delete('auto_draft');});
       return output.length;
     }finally{running=false;}
   }
