@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'store.dart';
 import 'poem_editions.dart';
 import 'auto_builder_page.dart';
+import 'auto_builder.dart';
 import 'corpus_download_page.dart';
 import 'anthology.dart';
 import 'anthology_page.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
     await initializeScenePacks(store);
     await installAnthology(store);
     await BundledPreset.install(store);
+    await AutoBuilder(store).pruneExisting();
     runApp(PoetryApp(store: store));
   } catch (_) {
     runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('本地诗词库初始化失败，请重启应用。')))));
@@ -87,9 +89,10 @@ class _HomeState extends State<Home> {
       final path=picked.files.single.path;
       if(path==null)throw const FormatException('无法读取文件');
       final n=await importScenePack(widget.store,path);
+      final removed=await AutoBuilder(widget.store).pruneExisting();
       if(mounted){
         setState(()=>revision++);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('精选包已导入，新增 $n 条摘句')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('精选包已导入，新增 $n 条摘句；清理 $removed 条重复推荐')));
       }
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('精选包导入失败：格式、主题或ID冲突。')));}
     finally{if(mounted)setState(()=>importing=false);}
@@ -112,7 +115,7 @@ class _HomeState extends State<Home> {
         const Divider(),
         ListTile(leading:const Icon(Icons.data_usage),title:const Text('AI用量与限额'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>UsagePage(store:widget.store)))),
         const Text('精选内容管理',style:TextStyle(fontSize:24)),
-        Text('当前精选摘句：${classics.length} 条'),
+        Text('当前精选摘句：${classics.length} 条 · 内置自动精选 ${BundledPreset.count} 条关联'),
         if(skippedScenePacks>0)Text('有 $skippedScenePacks 个旧精选包因冲突未加载，原文件仍保留。'),
         OutlinedButton.icon(onPressed:importing?null:importContent,icon:const Icon(Icons.library_add),label:const Text('导入精选诗词包 JSON')),
         const Divider(),
