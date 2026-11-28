@@ -205,10 +205,15 @@ class _LibraryState extends State<Library>{
   final query=TextEditingController();
   List<Map<String,Object?>> rows=[];
   bool busy=false,more=true;
+  bool full=false,traditional=false,available=false;
   String? error;
   String activeQuery='';
   @override
-  void initState(){super.initState(); query.text=widget.initialQuery; load(reset:true);}
+  void initState(){super.initState(); query.text=widget.initialQuery; initialize();}
+  Future<void> initialize()async{
+    if(!widget.onlyFavorites){try{final n=await widget.store.upstreamCount();if(!mounted)return;setState((){available=n!=null;full=available;});}catch(_){}}
+    if(mounted)await load(reset:true);
+  }
   @override
   void dispose(){query.dispose();super.dispose();}
   Future<void> load({bool reset=false}) async {
@@ -218,13 +223,18 @@ class _LibraryState extends State<Library>{
       if(reset){rows=[];more=true;activeQuery=query.text;}
     });
     try{
-      final data=widget.onlyFavorites?await widget.store.favorites(offset:rows.length):await widget.store.browse(query:activeQuery,offset:rows.length);
+      final data=widget.onlyFavorites?await widget.store.favorites(offset:rows.length):full?await widget.store.browseUpstream(query:activeQuery,traditional:traditional,offset:rows.length):await widget.store.browse(query:activeQuery,offset:rows.length);
       if(mounted)setState((){rows.addAll(data);more=data.length==50;});
     }catch(_){if(mounted)setState(()=>error='读取失败，请重试。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override
   Widget build(BuildContext context)=>Column(children:[
+    if(!widget.onlyFavorites&&available) Wrap(spacing:8,children:[
+      ChoiceChip(label:const Text('完整诗库'),selected:full,onSelected:busy?null:(_){setState(()=>full=true);load(reset:true);}),
+      ChoiceChip(label:const Text('内置及个人库'),selected:!full,onSelected:busy?null:(_){setState(()=>full=false);load(reset:true);}),
+      if(full) ChoiceChip(label:Text(traditional?'繁体':'简体'),selected:traditional,onSelected:busy?null:(v){setState(()=>traditional=v);load(reset:true);}),
+    ]),
     if(!widget.onlyFavorites) Padding(padding:const EdgeInsets.all(12),child:TextField(controller:query,maxLength:300,enabled:!busy,onSubmitted:(_)=>load(reset:true),decoration:InputDecoration(hintText:'诗名、作者、朝代或原句',counterText:'',suffixIcon:IconButton(onPressed:busy?null:()=>load(reset:true),icon:const Icon(Icons.search))))),
     Expanded(child:ListView.builder(itemCount:rows.length+1,itemBuilder:(context,i){
       if(i==rows.length){
@@ -256,6 +266,7 @@ class _DetailState extends State<Detail>{
   void initState(){super.initState();refresh();}
   Future<void> refresh()async{
     try{
+      await widget.store.rememberPoem(widget.row);
       final value=await widget.store.isFavorite(id);
       if(mounted)setState(()=>saved=value);
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('读取收藏失败')));}
