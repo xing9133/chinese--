@@ -2,10 +2,25 @@ import json
 import sqlite3
 import unittest
 from pathlib import Path
-from .preset import build
+from .preset import build, preset_score
 from .storage import fingerprint
 
 class PresetTests(unittest.TestCase):
+    def test_title_corroboration_keeps_original_match_requirement(self):
+        quote='长夜读书心未休，寒灯照影。'
+        self.assertEqual(preset_score(quote,'无题',['读书']),64)
+        self.assertEqual(preset_score(quote,'夜读书',['读书']),68)
+        self.assertEqual(preset_score('春风又绿江南岸。','夜读书',['读书']),0)
+        self.assertEqual(preset_score('□□读书。','夜读书',['读书']),0)
+
+    def test_rules_are_in_sync(self):
+        root=Path(__file__).resolve().parent.parent
+        a=json.loads((root/'mobile/assets/scene_rules.json').read_text(encoding='utf-8'))
+        b=json.loads((root/'poetryatlas/scene_rules.json').read_text(encoding='utf-8'))
+        self.assertEqual(a,b)
+        self.assertEqual(len(a),150)
+        self.assertIn('众口铄金',a['面对流言'])
+
     def test_source_verification_and_coverage(self):
         root=Path(__file__).resolve().parent.parent
         db=sqlite3.connect(':memory:')

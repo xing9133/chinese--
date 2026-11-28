@@ -13,6 +13,14 @@ from .storage import fingerprint
 from .auto_featured import rank_score
 import heapq
 
+def preset_score(quote, title, words, classic=False):
+    """Reward explicit title corroboration, never title-only matches."""
+    base = rank_score({"quote": quote, "matched_terms": words}, classic)
+    if not base:
+        return 0
+    matched = {word for word in words if len(word) >= 2 and word in quote}
+    return min(100, base + 4) if any(word in title for word in matched) else base
+
 def build(db, root, limit=50, threshold=65):
     records, topics = baseline(root)
     rules = json.loads((root / "mobile/assets/scene_rules.json").read_text(encoding="utf-8"))
@@ -49,7 +57,7 @@ def build(db, root, limit=50, threshold=65):
                 for m in re.finditer(r"[^。！？；\n]+[。！？；]?",body):
                     quote=m.group().strip()
                     if len(quote)>500: continue
-                    score=rank_score({"quote":quote,"matched_terms":words},bool(classic))
+                    score=preset_score(quote,title,words,bool(classic))
                     if score>=threshold and (best is None or score>best[0]):
                         best=(score,quote)
                 if best is None: continue
