@@ -7,18 +7,18 @@ import 'package:poetry_atlas/seed_poems.dart';
 import 'package:poetry_atlas/store.dart';
 
 void main(){
-  test('bundled pack has 100 topics, 284 excerpts and no empty or thin topics',(){
+  test('bundled pack has 100 topics, 314 excerpts and no empty or thin topics',(){
     final original=SceneCatalog.baseline();
     final pack=applyScenePack(original,File(bundledScenePack).readAsStringSync());
     final catalog=pack.catalog;
     final topics=catalog.groups.expand((g)=>g.scenes).toList();
     expect(topics.length,100);
-    expect(catalog.excerpts.length,284);
-    expect(topics.fold<int>(0,(n,s)=>n+s.ids.length),804);
+    expect(catalog.excerpts.length,314);
+    expect(topics.fold<int>(0,(n,s)=>n+s.ids.length),890);
     expect(topics.every((s)=>s.ids.length>=5&&s.ids.toSet().length==s.ids.length&&s.ids.every(catalog.excerpts.containsKey)),isTrue);
     expect(original.excerpts.length,127);
     final covered=catalog.excerpts.values.where((e)=>seedPoems.any((p)=>p.author==e.author&&p.title==e.title&&PoetryStore.normalized(p.content).contains(PoetryStore.normalized(e.quote))));
-    expect(covered.length,167);
+    expect(covered.length,197);
   });
   test('reject ID collisions, unknown themes and missing references atomically',(){
     final base=SceneCatalog.baseline();
