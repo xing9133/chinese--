@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'store.dart';
 import 'scene_browser.dart';
+import 'scene_pack.dart';
+import 'scenes.dart';
 import 'ai_pages.dart';
 import 'notes_panel.dart';
 import 'excerpt_page.dart';
@@ -15,6 +17,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final store = await PoetryStore.open();
+    await initializeScenePacks(store);
     runApp(PoetryApp(store: store));
   } catch (_) {
     runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('本地诗词库初始化失败，请重启应用。')))));
@@ -64,6 +67,22 @@ class _HomeState extends State<Home> {
     }
   }
 
+  Future<void> importContent()async{
+    if(importing)return;
+    setState(()=>importing=true);
+    try{
+      final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:false);
+      if(picked==null)return;
+      final path=picked.files.single.path;
+      if(path==null)throw const FormatException('无法读取文件');
+      final n=await importScenePack(widget.store,path);
+      if(mounted){
+        setState(()=>revision++);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('精选包已导入，新增 $n 条摘句')));
+      }
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('精选包导入失败：格式、主题或ID冲突。')));}
+    finally{if(mounted)setState(()=>importing=false);}
+  }
   @override
   Widget build(BuildContext context) {
     final pages=<Widget>[
@@ -79,6 +98,11 @@ class _HomeState extends State<Home> {
         ListTile(leading:const Icon(Icons.insights),title:const Text('文学偏好与推荐'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LiteraryProfile(store:widget.store)))),
         const Divider(),
         ListTile(leading:const Icon(Icons.backup_outlined),title:const Text('个人数据备份与恢复'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>BackupPage(store:widget.store)))),
+        const Divider(),
+        const Text('精选内容管理',style:TextStyle(fontSize:24)),
+        Text('当前精选摘句：${classics.length} 条'),
+        if(skippedScenePacks>0)Text('有 $skippedScenePacks 个旧精选包因冲突未加载，原文件仍保留。'),
+        OutlinedButton.icon(onPressed:importing?null:importContent,icon:const Icon(Icons.library_add),label:const Text('导入精选诗词包 JSON')),
         const Divider(),
         const Text('本地诗词库',style:TextStyle(fontSize:24)),
         const SizedBox(height:12),
