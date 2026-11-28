@@ -40,10 +40,14 @@ class PoetryStore {
     });
   }
   Future<Map<String,Object?>?> curatedFull(String author,String title,String quote)async{
-    final matching=seedPoems.where((p)=>p.author==author&&p.title==title&&normalized(p.content).contains(normalized(quote))).toList();
+    final needle=normalized(quote);
+    if(needle.runes.length<4||needle.runes.length>200||author.isEmpty)return null;
+    final matching=seedPoems.where((p)=>p.author==author&&p.title==title&&normalized(p.content).contains(needle)).toList();
     if(matching.length!=1)return null;
     final rows=await db.query('source',where:'id=?',whereArgs:[matching.single.id],limit:1);
-    return rows.isEmpty?null:rows.single;
+    if(rows.isEmpty)return null;
+    final row=rows.single;
+    return row['author']==author&&row['title']==title&&normalized(row['content'] as String).contains(needle)?row:null;
   }
 
   static Future<void> createJournalTable(Database db) async {
