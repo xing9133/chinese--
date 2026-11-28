@@ -17,6 +17,7 @@ from .review import records, change
 from .seek import seek
 from .journal import save_entry, delete_entry, entries as journal_entries, profile, recommendations
 from datetime import date
+from .share import daily, poem as get_poem, caption as share_caption, render_svg, THEMES
 from .collection import add as collect, edit as edit_collection, remove as remove_collection, entries as collection_entries
 
 def configuration(form):
@@ -101,7 +102,7 @@ def page(builder):
 <form method="post" action="/stop">{csrf}<button {'disabled' if not builder.active() else ''}>停止派发新请求</button></form></section>
 <section><h2>ChatGPT 人工模式</h2><form method="post" action="/export">{csrf}<label>导出首数 <input type="number" name="limit" min="1" max="200" value="30"></label><button>导出待处理批次</button></form>
 <form method="post" action="/import">{csrf}<textarea name="data" placeholder="粘贴模型返回的 JSON" required></textarea><button>导入并校验</button></form></section>
-<section><h2>诗境</h2><a href="/seek">打开本地与AI寻诗</a> · <a href="/collection">我的诗词收藏</a> · <a href="/journal">诗词日记</a> · <a href="/profile">文学偏好</a></section>
+<section><h2>诗境</h2><a href="/seek">打开本地与AI寻诗</a> · <a href="/collection">我的诗词收藏</a> · <a href="/journal">诗词日记</a> · <a href="/profile">文学偏好</a> · <a href="/daily">每日诗词</a></section>
 <section><h2>人工审核</h2><a href="/review">打开待审核诗词</a></section>
 <section><h2>最近请求记录</h2><table><tr><th>ID</th><th>日期</th><th>状态</th><th>请求首数</th><th>有效</th><th>预估费用</th><th>输入Token</th><th>输出Token</th><th>失败原因</th></tr>{tr}</table></section></html>"""
 
@@ -135,6 +136,7 @@ def seek_page(builder,result=None,query=""):
                 parts.append(f'<p>释义（{esc(row.get("review_status") or "unreviewed")}）：{esc(row["enrichment"].get("translation",""))}</p>')
             parts.append(f'<form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><input type="hidden" name="quote" value="{esc(row.get("quote",""))}"><button name="action" value="add">收藏这首诗</button></form>')
             parts.append(f'<p><a href="/journal?poem={esc(row["id"])}">为这首诗写日记</a></p>')
+            parts.append(f'<p><a href="/share?id={esc(row["id"])}">制作诗词卡片</a></p>')
             parts.append("</article>")
         if result.get("unverified"): parts.append(f'<p>有 {len(result["unverified"])} 项未通过原文核验，未作为推荐展示。</p>')
         if result.get("usage"): parts.append("<p>接口报告用量："+esc(json.dumps(result["usage"],ensure_ascii=False))+"</p>")
@@ -195,6 +197,23 @@ def profile_page(builder):
         parts.append(f'<article><h3>{esc(row["title"])} · {esc(row["author"])}</h3><pre>{esc(row["content"])}</pre><p>{esc(row["reason"])}</p><form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><button name="action" value="add">收藏</button></form></article>')
     return "".join(parts)
 
+def share_page(builder, row, quote="", note="", theme="ink", ratio="portrait"):
+    esc=html.escape
+    from urllib.parse import urlencode
+    svg=render_svg(row,quote,theme,ratio)
+    caption=share_caption(row,quote,note)
+    themes="".join(f'<option value="{name}" {"selected" if name==theme else ""}>{label}</option>' for name,label in (("ink","水墨"),("jade","青玉"),("night","夜色"),("paper","古笺")))
+    ratio_options="".join(f'<option value="{name}" {"selected" if name==ratio else ""}>{label}</option>' for name,label in (("portrait","竖版"),("square","正方形")))
+    return f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗词卡片</title><style>body{{font:16px system-ui;max-width:720px;margin:24px auto;padding:16px;color:#354d40}}svg{{max-width:100%;height:auto}}textarea{{width:95%}}button{{padding:8px;margin:6px}}</style><h1>诗词卡片</h1><p><a href="/seek">寻诗</a> · <a href="/daily">每日诗词</a> · <a href="/collection">收藏</a></p><form method="post" action="/share"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><label>原文摘句（留空使用首句）<textarea name="quote" maxlength="120">{esc(quote)}</textarea></label><label>个人感悟（仅用于配文）<textarea name="note" maxlength="300">{esc(note)}</textarea></label><p><select name="theme">{themes}</select> <select name="ratio">{ratio_options}</select></p><button name="action" value="preview">预览</button><button name="action" value="download">导出 SVG</button></form>{svg}<h2>朋友圈配文</h2><textarea readonly rows="6">{esc(caption)}</textarea><p>复制配文即可分享。SVG 为矢量格式，中文字体取决于设备；当前无 PNG 导出。</p></html>'''
+
+def daily_page(builder):
+    db=connect(builder.path)
+    try: row=daily(db)
+    finally: db.close()
+    esc=html.escape
+    if not row: return '<!doctype html><meta charset="utf-8"><h1>每日诗词</h1><p>请先导入真实诗词。</p><a href="/">返回</a>'
+    return f'''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{{max-width:760px;margin:24px auto;padding:16px;font:18px system-ui;color:#354d40}}pre{{white-space:pre-wrap}}</style><h1>每日诗词</h1><p>{date.today().isoformat()}</p><h2>{esc(row["title"])}</h2><p>{esc(row["dynasty"])} · {esc(row["author"])}</p><pre>{esc(row["content"])}</pre><p><a href="/share?id={esc(row["id"])}">制作卡片</a> · <a href="/journal?poem={esc(row["id"])}">写日记</a> · <a href="/seek">继续寻诗</a></p><form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><button name="action" value="add">收藏</button></form><p><a href="/">管理中心</a></p>'''
+
 def make_handler(builder, port):
     class Handler(BaseHTTPRequestHandler):
         def log_request(self, code="-", size="-"):
@@ -202,19 +221,28 @@ def make_handler(builder, port):
             self.log_message("%s %s %s", self.command, str(code), str(size))
         def valid_host(self):
             return self.headers.get("Host") in (f"127.0.0.1:{port}",f"localhost:{port}")
-        def reply(self,body,status=200,kind="text/html; charset=utf-8",download=False):
+        def reply(self,body,status=200,kind="text/html; charset=utf-8",download=False,filename="poetryatlas-batch.txt"):
             data=body.encode("utf-8")
             self.send_response(status); self.send_header("Content-Type",kind)
             self.send_header("Content-Length",str(len(data)))
             self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff")
             self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
-            if download: self.send_header("Content-Disposition",'attachment; filename="poetryatlas-batch.txt"')
+            if download: self.send_header("Content-Disposition",'attachment; filename="'+filename+'"')
             self.end_headers(); self.wfile.write(data)
         def do_GET(self):
             if not self.valid_host(): return self.reply("Forbidden",403)
             from urllib.parse import urlsplit
             target=urlsplit(self.path)
+            if target.path=="/daily": return self.reply(daily_page(builder))
+            if target.path=="/share":
+                try:
+                    q=parse_qs(target.query,max_num_fields=5)
+                    db=connect(builder.path)
+                    try: row=get_poem(db,q["id"][0])
+                    finally: db.close()
+                    return self.reply(share_page(builder,row))
+                except (KeyError,ValueError): return self.reply("Invalid poem or card",400)
             if target.path=="/profile": return self.reply(profile_page(builder))
             if target.path=="/journal":
                 try:
@@ -256,6 +284,15 @@ def make_handler(builder, port):
                         return self.reply("<p>接口请求失败（可能已计费）："+html.escape(type(exc).__name__)+"</p><a href=\"/seek\">返回</a>",502)
                     finally: db.close()
                     return self.reply(seek_page(builder,result,query))
+                elif self.path=="/share":
+                    db=connect(builder.path)
+                    try: row=get_poem(db,form["id"][0])
+                    finally: db.close()
+                    quote=form.get("quote",[""])[0]; note=form.get("note",[""])[0]
+                    theme=form["theme"][0]; ratio=form["ratio"][0]
+                    if form["action"][0]=="download":
+                        return self.reply(render_svg(row,quote,theme,ratio),kind="image/svg+xml; charset=utf-8",download=True,filename="poetryatlas-card.svg")
+                    return self.reply(share_page(builder,row,quote,note,theme,ratio))
                 elif self.path=="/journal":
                     action=form["action"][0]
                     ident=form.get("entry_id",[""])[0]
