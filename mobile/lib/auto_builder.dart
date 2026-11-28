@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'store.dart';
 import 'upstream_corpus.dart';
+import 'poem_editions.dart';
 import 'package:sqflite/sqflite.dart';
 
 class BuildCancelled implements Exception {}
@@ -42,7 +43,7 @@ class AutoBuilder {
       final all=await rules();
       await initDraft();
       final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
-      final signature=jsonEncode([2,limit,threshold,upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
+      final signature=jsonEncode([3,limit,threshold,upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
       final checkpoint=await store.db.query('auto_checkpoint',where:'id=1');
       var done=0;
       if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature){
@@ -90,7 +91,7 @@ class AutoBuilder {
         for(final row in pool){
           final author=row['author'] as String;
           final quote=PoetryStore.normalized(row['quote'] as String);
-          final work=jsonEncode([author,row['title'],PoetryStore.normalized(row['content'] as String)]);
+          final work=PoemEdition.workKey(author,row['title'] as String,row['content'] as String);
           if((authors[author]??0)>=(limit~/5)||seen.contains(quote)||works.contains(work))continue;
           seen.add(quote);works.add(work);authors[author]=(authors[author]??0)+1;
           selected.add(row);
