@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'store.dart';
+import 'scene_browser.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +91,17 @@ class Today extends StatelessWidget {
   Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[
     Text('一念一诗，一景一意',style:Theme.of(context).textTheme.headlineSmall),
     const SizedBox(height:20),
+    Card(child:ListTile(
+      leading:const Icon(Icons.auto_stories),
+      title:const Text('人生百境'),
+      subtitle:const Text('10大类 · 100种情境，离线预览经典名句'),
+      trailing:const Icon(Icons.chevron_right),
+      onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneBrowser(
+        store:store,
+        openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row))),
+        openSearch:(query)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('自由寻诗 · 本地诗库')),body:Library(store:store,initialQuery:query)))),
+      )))),
+    const SizedBox(height:20),
     const Text('每日诗词'),
     FutureBuilder<Map<String,Object?>?>(future:store.daily(),builder:(context,snapshot){
       if(snapshot.hasError) return const Text('读取诗词失败');
@@ -112,9 +124,10 @@ class Today extends StatelessWidget {
 }
 
 class Library extends StatefulWidget {
-  const Library({super.key,required this.store,this.onlyFavorites=false});
+  const Library({super.key,required this.store,this.onlyFavorites=false,this.initialQuery=''});
   final PoetryStore store;
   final bool onlyFavorites;
+  final String initialQuery;
   @override
   State<Library> createState()=>_LibraryState();
 }
@@ -125,7 +138,7 @@ class _LibraryState extends State<Library>{
   String? error;
   String activeQuery='';
   @override
-  void initState(){super.initState(); load(reset:true);}
+  void initState(){super.initState(); query.text=widget.initialQuery; load(reset:true);}
   @override
   void dispose(){query.dispose();super.dispose();}
   Future<void> load({bool reset=false}) async {
