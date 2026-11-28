@@ -6,6 +6,8 @@ import 'scene_browser.dart';
 import 'ai_pages.dart';
 import 'notes_panel.dart';
 import 'excerpt_page.dart';
+import 'journal_page.dart';
+import 'profile_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +72,10 @@ class _HomeState extends State<Home> {
         Expanded(child:Library(store:widget.store,onlyFavorites:true)),
       ]),
       ListView(padding:const EdgeInsets.all(20),children:[
+        const Text('我的诗境',style:TextStyle(fontSize:24)),
+        ListTile(leading:const Icon(Icons.edit_note),title:const Text('诗词日记'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalPage(store:widget.store)))),
+        ListTile(leading:const Icon(Icons.insights),title:const Text('文学偏好与推荐'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LiteraryProfile(store:widget.store)))),
+        const Divider(),
         const Text('本地诗词库',style:TextStyle(fontSize:24)),
         const SizedBox(height:12),
         FutureBuilder<int>(future:widget.store.count(),builder:(context,snapshot)=>Text('已导入：${snapshot.data ?? "—"} 首')),
@@ -229,6 +235,7 @@ class _DetailState extends State<Detail>{
       const SizedBox(height:20),const Text('AI寻诗推荐理由（未人工审核）'),Text(field(widget.row,'reason')),
     ],
     const SizedBox(height:20),
+    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
     NotesPanel(store:widget.store,cacheKey:'poem:v1:$id',poem:{...widget.row,'scope':'full'}),
   ]));
 }
