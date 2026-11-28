@@ -22,6 +22,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/bundled_preset.json
     - assets/scenes_expansion.json
     - assets/scene_rules.json
     - assets/anthology_01.json
