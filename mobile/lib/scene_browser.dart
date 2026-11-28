@@ -5,7 +5,8 @@ import 'store.dart';
 import 'excerpt_page.dart';
 
 class SceneBrowser extends StatefulWidget {
-  const SceneBrowser({super.key,required this.store,required this.openPoem,required this.openSearch});
+  const SceneBrowser({super.key,required this.store,required this.openPoem,required this.openSearch,this.initialGroup});
+  final int? initialGroup;
   final PoetryStore store;
   final void Function(Map<String,Object?>) openPoem;
   final void Function(String) openSearch;
@@ -15,6 +16,7 @@ class SceneBrowser extends StatefulWidget {
 class _SceneBrowserState extends State<SceneBrowser>{
   String filter='';
   int? groupIndex;
+  @override void initState(){super.initState();groupIndex=widget.initialGroup;}
   @override
   Widget build(BuildContext context){
     final groups=groupIndex==null?sceneGroups:[sceneGroups[groupIndex!]];
@@ -36,13 +38,15 @@ class _SceneBrowserState extends State<SceneBrowser>{
       for(final group in shown)...[
         Padding(padding:const EdgeInsets.only(top:20,bottom:8),child:Text(group.name,style:Theme.of(context).textTheme.titleLarge)),
         for(final scene in group.scenes)
-          Card(child:ListTile(title:Text(scene.name),subtitle:Text('${scene.ids.length}条精选 · ${classics[scene.ids.first]!.quote}',maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneDetail(scene:scene,store:widget.store,openPoem:widget.openPoem,openSearch:widget.openSearch))))),
+          Card(child:ListTile(title:Text(scene.name),subtitle:Text('${scene.ids.length}条摘句 · ${sceneWorkCount(scene)}部不同作品\n${classics[scene.ids.first]!.quote}',maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneDetail(scene:scene,store:widget.store,openPoem:widget.openPoem,openSearch:widget.openSearch))))),
       ],
       if(shown.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('未找到预设主题，可使用自由寻诗。')),
       OutlinedButton.icon(onPressed:()=>widget.openSearch(filter),icon:const Icon(Icons.search),label:const Text('更多情境 · 自由寻诗')),
     ]));
   }
 }
+int sceneWorkCount(Scene scene)=>scene.ids.map((id)=>[classics[id]!.author,classics[id]!.title].join('\u0000')).toSet().length;
+
 class SceneDetail extends StatelessWidget{
   const SceneDetail({super.key,required this.scene,required this.store,required this.openPoem,required this.openSearch});
   final Scene scene;
@@ -51,7 +55,7 @@ class SceneDetail extends StatelessWidget{
   final void Function(String) openSearch;
   @override
   Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(scene.name)),body:ListView(padding:const EdgeInsets.all(20),children:[
-    const Text('经典摘句 · 编辑精选',style:TextStyle(fontSize:15)),
+    Text('${scene.ids.length}条摘句 · ${sceneWorkCount(scene)}部不同作品',style:const TextStyle(fontSize:15)),
     const Text('主题关联为现代阅读视角，不代表诗人的原始创作意图。'),
     for(final id in scene.ids)
       Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
