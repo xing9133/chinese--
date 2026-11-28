@@ -37,6 +37,8 @@ ScenePack applyScenePack(SceneCatalog base,String raw){
   final records=obj['records'],links=obj['links']??[];
   if(records is! List||links is! List||records.length>10000||links.length>10000)throw const FormatException('精选包记录无效');
   final excerpts=Map<String,ClassicExcerpt>.of(base.excerpts);
+  String identity(ClassicExcerpt p)=>jsonEncode([p.author,p.title,PoetryStore.normalized(p.quote)]);
+  final identities=excerpts.values.map(identity).toSet();
   final topics=<String,Set<String>>{for(final group in base.groups)for(final s in group.scenes)s.name:s.ids.toSet()};
   final groups=<String,List<String>>{for(final g in base.groups)g.name:g.scenes.map((s)=>s.name).toList()};
   final additions=obj['groups']??[];
@@ -71,6 +73,7 @@ ScenePack applyScenePack(SceneCatalog base,String raw){
     final id=_id(item['id']);
     if(excerpts.containsKey(id))throw const FormatException('名句ID冲突');
     final p=ClassicExcerpt(_text(item['dynasty'],40),_text(item['author'],100),_text(item['title'],250),_text(item['quote'],500));
+    if(PoetryStore.normalized(p.quote).runes.length<4||!identities.add(identity(p)))throw const FormatException('摘句过短或重复，请使用已有ID关联');
     excerpts[id]=p;
     attach(id,item['topics']);
   }
