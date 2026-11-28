@@ -68,3 +68,16 @@ python -m poetryatlas.search rebuild
 python -m poetryatlas.search search '出差想念家人' --limit 10
 ```
 使用 SQLite FTS5 与中文单字、双字词项，对原文、释义、现代场景、情绪、主题、意象加权。未增强诗词仍可按原文检索；拒绝的增强数据不参与重建。导入及审核修改后必须重建索引；运行生成任务期间不要重建。此为词法检索，不是 BGE 向量检索。后续需接入上游语义召回与增强向量索引。局部验证：storage.py、search.py、test_search.py 的 Git blob SHA 与仓库对应版本一致，Python unittest 执行 1 项综合测试通过（两首真实诗词节选，手写测试标签），不是全量准确率验证。
+
+
+## AI 寻诗（可选联网）
+
+管理界面新增 /seek 页面。默认本地检索，不调用模型。AI 增强寻诗对最多 30 条词法候选重新筛选；无候选时不调用模型，提示改用 AI 全局寻诗。AI 全局寻诗不受本地候选约束，使用大模型提出诗名、作者及连续原句，再到完整已导入的 source 表中核验。只有唯一匹配的作品作为正式推荐，返回原始数据库文本；未核验项不展示为可信诗词。原文核验并不保证文学解释准确，推荐理由仍属于 AI 生成。当前采用精确标题和作者以及忽略标点、空白的诗句匹配，异体字、简繁、别名或未收录作品可能被拒绝。
+
+```sh
+python -m poetryatlas.seek '独在异乡想家'
+python -m poetryatlas.seek '经历挫折仍然乐观' --mode rerank
+python -m poetryatlas.seek '经历挫折仍然乐观' --mode global --execute
+```
+
+第二条未传 --execute 不会发送 API 请求；第三条显式允许一次调用。网页必须勾选联网及费用确认。使用现有 POETRY_API_BASE、POETRY_API_MODEL、POETRY_API_KEY。每次 AI 查询最多请求一次，最大输出 2500 Token，无自动重试，交互寻诗费用不进入 Builder 批量生成预算。不要刷新已提交的 POST 页面以免浏览器重复提交。查询会发送给配置的模型服务商，避免包含私人信息。未导入语料不能完成全局核验。本地模式目前仍为 FTS5 词法检索；BGE-M3 联合向量召回未接入该页面。test_seek.py 为模拟响应单元测试，尚待运行验收。
