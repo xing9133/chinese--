@@ -10,6 +10,7 @@ import 'notes_panel.dart';
 import 'excerpt_page.dart';
 import 'journal_page.dart';
 import 'card_page.dart';
+import 'usage_page.dart';
 import 'recitation.dart';
 import 'vision_page.dart';
 import 'backup_page.dart';
@@ -101,6 +102,7 @@ class _HomeState extends State<Home> {
         const Divider(),
         ListTile(leading:const Icon(Icons.backup_outlined),title:const Text('个人数据备份与恢复'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>BackupPage(store:widget.store)))),
         const Divider(),
+        ListTile(leading:const Icon(Icons.data_usage),title:const Text('AI用量与限额'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>UsagePage(store:widget.store)))),
         const Text('精选内容管理',style:TextStyle(fontSize:24)),
         Text('当前精选摘句：${classics.length} 条'),
         if(skippedScenePacks>0)Text('有 $skippedScenePacks 个旧精选包因冲突未加载，原文件仍保留。'),
@@ -268,7 +270,7 @@ class _DetailState extends State<Detail>{
     ],
     const SizedBox(height:20),
     OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
-    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
+    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(store:widget.store,poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
     RecitationPanel(text:field(widget.row,'content')),
     NotesPanel(store:widget.store,cacheKey:'poem:v1:$id',poem:{...widget.row,'scope':'full'}),
   ]));
