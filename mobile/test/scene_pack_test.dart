@@ -18,7 +18,7 @@ void main(){
     expect(topics.every((s)=>s.ids.length>=5&&s.ids.toSet().length==s.ids.length&&s.ids.every(catalog.excerpts.containsKey)),isTrue);
     expect(original.excerpts.length,127);
     final covered=catalog.excerpts.values.where((e)=>seedPoems.any((p)=>p.author==e.author&&p.title==e.title&&PoetryStore.normalized(p.content).contains(PoetryStore.normalized(e.quote))));
-    expect(covered.length,111);
+    expect(covered.length,167);
   });
   test('reject ID collisions, unknown themes and missing references atomically',(){
     final base=SceneCatalog.baseline();
