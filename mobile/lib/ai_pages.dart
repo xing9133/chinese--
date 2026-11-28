@@ -3,6 +3,7 @@ import 'ai.dart';
 import 'ai_usage.dart';
 import 'voice_input.dart';
 import 'store.dart';
+import 'semantic_service.dart';
 
 class ProviderSettings extends StatefulWidget{
   const ProviderSettings({super.key,this.vision=false});
@@ -70,13 +71,13 @@ class _FreeSeekState extends State<FreeSeek>{
     try{
       if(!ai){
         if(input.length>300)throw const FormatException('本地检索请使用300字符以内的关键字');
-        final result=await widget.store.browse(query:input);
+        final result=await widget.store.browseUpstream(query:input);
         if(mounted)setState((){rows=result;status='本地字词匹配 · ${result.length} 条（最多50条）';});
       }else{
         final config=await ProviderConfig.load();
         if(!mounted)return;
         if(config==null){setState(()=>status='请先配置AI接口');return;}
-        final corpusCount=await widget.store.count();
+        final corpusCount=await widget.store.upstreamCount()??await widget.store.count();
         if(corpusCount==0){if(mounted)setState(()=>status='请先导入原始诗词库，才能核验AI推荐。');return;}
         if(!mounted)return;
         final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认联网寻诗'),content:Text('将本次描述发送至 ${config.endpoint.host}，可能产生一次API费用。当前本地共 $corpusCount 首，仅能核验已收录作品；诗库越小，可能漏掉越多真实推荐。'),actions:[
@@ -91,15 +92,63 @@ class _FreeSeekState extends State<FreeSeek>{
     catch(_){if(mounted)setState(()=>status=ai?'AI请求或核验失败，可能已产生费用。请检查接口和模型。':'本地检索失败，请检查输入。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> semantic()async{
+    if(busy||voiceActive)return;
+    final input=query.text.trim();
+    if(input.isEmpty||input.length>500){setState(()=>status='请输入1–500字符的描述');return;}
+    setState(()=>busy=true);
+    try{
+      final base=await SemanticService.load();
+      final host=SemanticService.endpoint(base,input).host;
+      if(!mounted)return;
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认联网语义寻诗'),content:Text('本次描述将发送至 $host。服务器可能记录请求或限制用量；不会发送收藏和日记。仅显示本地全文核验通过的结果。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认检索'))]));
+      if(yes!=true||!mounted)return;
+      final result=await SemanticService.search(widget.store,base,input);
+      if(mounted)setState((){rows=result;status='语义检索 · 本地全文核验通过 ${result.length} 条';});
+    }catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'语义检索失败，请检查服务地址、网络及完整诗库。');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('自由寻诗'),actions:[IconButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings))]),body:ListView(padding:const EdgeInsets.all(16),children:[
     TextField(controller:query,enabled:!busy&&!voiceActive,minLines:3,maxLines:6,maxLength:2000,decoration:const InputDecoration(hintText:'描述特殊心境、经历或感悟；本地搜索请使用具体关键字。')),
     VoiceInput(enabled:!busy,onListening:(v){if(mounted)setState(()=>voiceActive=v);},onResult:(s){if(mounted)query.text=s.length>2000?s.substring(0,2000):s;}),
     Wrap(spacing:8,children:[
       OutlinedButton(onPressed:busy||voiceActive?null:()=>run(false),child:const Text('本地搜索')),
+      OutlinedButton.icon(onPressed:busy||voiceActive?null:semantic,icon:const Icon(Icons.psychology_outlined),label:const Text('语义寻诗')),
+      TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('语义服务设置')),
       FilledButton.icon(onPressed:busy||voiceActive?null:()=>run(true),icon:const Icon(Icons.auto_awesome),label:const Text('AI全局寻诗')),
     ]),
     if(busy)const LinearProgressIndicator(),
     Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(status)),
     for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Text('${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),onTap:()=>widget.openPoem(row))),
+  ]));
+}
+
+class SemanticSettings extends StatefulWidget{
+  const SemanticSettings({super.key});
+  @override State<SemanticSettings> createState()=>_SemanticSettingsState();
+}
+class _SemanticSettingsState extends State<SemanticSettings>{
+  final controller=TextEditingController();
+  bool busy=true;
+  String status='';
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    try{final value=await SemanticService.load();if(mounted)controller.text=value;}
+    catch(_){if(mounted)setState(()=>status='读取失败');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> save()async{
+    setState(()=>busy=true);
+    try{await SemanticService.save(controller.text);if(mounted)setState(()=>status='已保存，未联网测试');}
+    catch(_){if(mounted)setState(()=>status='请输入有效HTTPS服务根地址');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('语义服务设置')),body:ListView(padding:const EdgeInsets.all(20),children:[
+    const Text('兼容 chinese-poetry-api 的语义检索服务。默认上游地址不保证开启语义功能。可配置自行部署的HTTPS服务。'),
+    TextField(controller:controller,enabled:!busy,decoration:const InputDecoration(labelText:'HTTPS 服务根地址')),
+    FilledButton(onPressed:busy?null:save,child:const Text('保存')),
+    TextButton(onPressed:busy?null:()=>controller.text=SemanticService.defaultBase,child:const Text('恢复默认地址')),
+    Text(status),
   ]));
 }
