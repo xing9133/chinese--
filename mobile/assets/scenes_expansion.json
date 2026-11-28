@@ -2254,26 +2254,1011 @@
     {
       "id": "wanglun",
       "topics": [
-        "感恩"
+        "感恩",
+        "送友远行",
+        "桃花"
       ]
     },
     {
       "id": "zhiyou",
       "topics": [
-        "感恩"
+        "感恩",
+        "朋友鼓励",
+        "慰藉友人"
       ]
     },
     {
       "id": "yintao",
       "topics": [
         "得失随缘",
-        "顺其自然"
+        "顺其自然",
+        "归隐田园",
+        "不慕权贵",
+        "菊花"
       ]
     },
     {
       "id": "zhuliguan",
       "topics": [
-        "知足常乐"
+        "知足常乐",
+        "知音难遇",
+        "竹影"
+      ]
+    },
+    {
+      "id": "quanshi",
+      "topics": [
+        "求学立志"
+      ]
+    },
+    {
+      "id": "changge",
+      "topics": [
+        "求学立志",
+        "青春年华"
+      ]
+    },
+    {
+      "id": "dongye",
+      "topics": [
+        "求学立志",
+        "自省反思",
+        "静夜读书"
+      ]
+    },
+    {
+      "id": "guanshu",
+      "topics": [
+        "求学立志",
+        "静夜读书"
+      ]
+    },
+    {
+      "id": "x6_xiaoshan",
+      "topics": [
+        "求学立志",
+        "静夜读书"
+      ]
+    },
+    {
+      "id": "jinjiu",
+      "topics": [
+        "青春年华",
+        "把酒言欢",
+        "月下饮酒"
+      ]
+    },
+    {
+      "id": "x6_manjiang",
+      "topics": [
+        "青春年华"
+      ]
+    },
+    {
+      "id": "x6_jinlou",
+      "topics": [
+        "青春年华",
+        "惜花感怀"
+      ]
+    },
+    {
+      "id": "chudong",
+      "topics": [
+        "初露锋芒",
+        "知音难遇"
+      ]
+    },
+    {
+      "id": "x6_jianshi",
+      "topics": [
+        "初露锋芒"
+      ]
+    },
+    {
+      "id": "quanyin",
+      "topics": [
+        "初露锋芒",
+        "朋友鼓励"
+      ]
+    },
+    {
+      "id": "x6_nanling",
+      "topics": [
+        "初露锋芒"
+      ]
+    },
+    {
+      "id": "youshan",
+      "topics": [
+        "人生转折"
+      ]
+    },
+    {
+      "id": "choutian",
+      "topics": [
+        "人生转折"
+      ]
+    },
+    {
+      "id": "zaofa",
+      "topics": [
+        "人生转折",
+        "江上泛舟"
+      ]
+    },
+    {
+      "id": "guiyuan",
+      "topics": [
+        "人生转折",
+        "告别旧日",
+        "归隐田园"
+      ]
+    },
+    {
+      "id": "x6_qianzhou",
+      "topics": [
+        "人生转折"
+      ]
+    },
+    {
+      "id": "x6_xuemud",
+      "topics": [
+        "告别旧日"
+      ]
+    },
+    {
+      "id": "dingfengbo",
+      "topics": [
+        "告别旧日"
+      ]
+    },
+    {
+      "id": "x6_xianguo",
+      "topics": [
+        "告别旧日"
+      ]
+    },
+    {
+      "id": "guicui",
+      "topics": [
+        "晚年自勉"
+      ]
+    },
+    {
+      "id": "x6_qingsong2",
+      "topics": [
+        "晚年自勉"
+      ]
+    },
+    {
+      "id": "fuchun",
+      "topics": [
+        "晚年自勉"
+      ]
+    },
+    {
+      "id": "x6_yougan",
+      "topics": [
+        "晚年自勉",
+        "静夜读书"
+      ]
+    },
+    {
+      "id": "jinse",
+      "topics": [
+        "回望往事"
+      ]
+    },
+    {
+      "id": "x6_jianglouchou",
+      "topics": [
+        "回望往事"
+      ]
+    },
+    {
+      "id": "huanxisha",
+      "topics": [
+        "回望往事",
+        "惜花感怀"
+      ]
+    },
+    {
+      "id": "x6_yusuan",
+      "topics": [
+        "回望往事"
+      ]
+    },
+    {
+      "id": "gaoshi",
+      "topics": [
+        "远行启程",
+        "朋友鼓励",
+        "慰藉友人"
+      ]
+    },
+    {
+      "id": "weicheng",
+      "topics": [
+        "远行启程",
+        "送友远行",
+        "杨柳"
+      ]
+    },
+    {
+      "id": "v08_seed_14",
+      "topics": [
+        "远行启程"
+      ]
+    },
+    {
+      "id": "x6_huanghelou2",
+      "topics": [
+        "远行启程",
+        "送友远行",
+        "江上泛舟"
+      ]
+    },
+    {
+      "id": "huanxiang",
+      "topics": [
+        "久客归来"
+      ]
+    },
+    {
+      "id": "v08_seed_23",
+      "topics": [
+        "久客归来"
+      ]
+    },
+    {
+      "id": "wen",
+      "topics": [
+        "久客归来"
+      ]
+    },
+    {
+      "id": "x6_mulan2",
+      "topics": [
+        "久客归来"
+      ]
+    },
+    {
+      "id": "zhufu",
+      "topics": [
+        "归隐田园"
+      ]
+    },
+    {
+      "id": "guoguren",
+      "topics": [
+        "归隐田园",
+        "故人来访",
+        "把酒言欢",
+        "田间劳作",
+        "山间访友"
+      ]
+    },
+    {
+      "id": "x6_anshi",
+      "topics": [
+        "归隐田园"
+      ]
+    },
+    {
+      "id": "xinglu",
+      "topics": [
+        "朋友鼓励"
+      ]
+    },
+    {
+      "id": "x6_suwen",
+      "topics": [
+        "慰藉友人",
+        "共情与关怀"
+      ]
+    },
+    {
+      "id": "x6_pipa",
+      "topics": [
+        "慰藉友人",
+        "知音难遇",
+        "共情与关怀"
+      ]
+    },
+    {
+      "id": "baixue",
+      "topics": [
+        "送友远行"
+      ]
+    },
+    {
+      "id": "x6_xike",
+      "topics": [
+        "故人来访"
+      ]
+    },
+    {
+      "id": "x6_diancha",
+      "topics": [
+        "故人来访",
+        "雪夜围炉",
+        "茶叙友人"
+      ]
+    },
+    {
+      "id": "guren",
+      "topics": [
+        "故人来访"
+      ]
+    },
+    {
+      "id": "x6_zunjiu",
+      "topics": [
+        "把酒言欢"
+      ]
+    },
+    {
+      "id": "wenjun",
+      "topics": [
+        "把酒言欢",
+        "雪夜归途",
+        "雪夜围炉"
+      ]
+    },
+    {
+      "id": "x6_shuishan",
+      "topics": [
+        "知音难遇"
+      ]
+    },
+    {
+      "id": "x6_liubai",
+      "topics": [
+        "面对流言"
+      ]
+    },
+    {
+      "id": "x6_shantang",
+      "topics": [
+        "面对流言"
+      ]
+    },
+    {
+      "id": "moshi",
+      "topics": [
+        "面对流言"
+      ]
+    },
+    {
+      "id": "buzhu",
+      "topics": [
+        "面对流言",
+        "梅花"
+      ]
+    },
+    {
+      "id": "x6_youmeng",
+      "topics": [
+        "不慕权贵"
+      ]
+    },
+    {
+      "id": "x6_tianyou",
+      "topics": [
+        "不慕权贵"
+      ]
+    },
+    {
+      "id": "x6_caotang",
+      "topics": [
+        "不慕权贵"
+      ]
+    },
+    {
+      "id": "yuan",
+      "topics": [
+        "自省反思"
+      ]
+    },
+    {
+      "id": "x6_jueyu",
+      "topics": [
+        "自省反思"
+      ]
+    },
+    {
+      "id": "x6_youyou",
+      "topics": [
+        "自省反思"
+      ]
+    },
+    {
+      "id": "x6_guang",
+      "topics": [
+        "共情与关怀"
+      ]
+    },
+    {
+      "id": "x6_fisher",
+      "topics": [
+        "共情与关怀",
+        "江上泛舟"
+      ]
+    },
+    {
+      "id": "dian",
+      "topics": [
+        "梅花"
+      ]
+    },
+    {
+      "id": "meihua",
+      "topics": [
+        "梅花"
+      ]
+    },
+    {
+      "id": "v08_seed_16",
+      "topics": [
+        "梅花"
+      ]
+    },
+    {
+      "id": "zhu",
+      "topics": [
+        "菊花"
+      ]
+    },
+    {
+      "id": "x6_renjian",
+      "topics": [
+        "菊花"
+      ]
+    },
+    {
+      "id": "x6_chongyang2",
+      "topics": [
+        "菊花"
+      ]
+    },
+    {
+      "id": "qingshan",
+      "topics": [
+        "桃花",
+        "山间访友"
+      ]
+    },
+    {
+      "id": "x6_daolin",
+      "topics": [
+        "桃花",
+        "闲看花开"
+      ]
+    },
+    {
+      "id": "x6_sushi2",
+      "topics": [
+        "桃花",
+        "竹影"
+      ]
+    },
+    {
+      "id": "xiaohe",
+      "topics": [
+        "荷花",
+        "湖上风光"
+      ]
+    },
+    {
+      "id": "xiaoci",
+      "topics": [
+        "荷花",
+        "湖上风光"
+      ]
+    },
+    {
+      "id": "x6_yujian",
+      "topics": [
+        "荷花",
+        "湖上风光"
+      ]
+    },
+    {
+      "id": "x6_bailian",
+      "topics": [
+        "荷花"
+      ]
+    },
+    {
+      "id": "x6_yangliu",
+      "topics": [
+        "杨柳"
+      ]
+    },
+    {
+      "id": "x6_shiyue",
+      "topics": [
+        "杨柳"
+      ]
+    },
+    {
+      "id": "x6_hanshi",
+      "topics": [
+        "杨柳"
+      ]
+    },
+    {
+      "id": "zhushi",
+      "topics": [
+        "竹影"
+      ]
+    },
+    {
+      "id": "x6_xueshi",
+      "topics": [
+        "竹影",
+        "雪夜归途",
+        "雪夜围炉"
+      ]
+    },
+    {
+      "id": "x6_tinghua",
+      "topics": [
+        "山间花木",
+        "山中幽居",
+        "闲看花开"
+      ]
+    },
+    {
+      "id": "x6_youshan2",
+      "topics": [
+        "山间花木",
+        "山中幽居"
+      ]
+    },
+    {
+      "id": "x6_dangui",
+      "topics": [
+        "山间花木",
+        "闲看花开"
+      ]
+    },
+    {
+      "id": "v08_seed_20",
+      "topics": [
+        "山间花木",
+        "惜花感怀"
+      ]
+    },
+    {
+      "id": "x6_dushi",
+      "topics": [
+        "春草"
+      ]
+    },
+    {
+      "id": "qian",
+      "topics": [
+        "春草"
+      ]
+    },
+    {
+      "id": "x6_guiren",
+      "topics": [
+        "春草"
+      ]
+    },
+    {
+      "id": "x6_caijing",
+      "topics": [
+        "春草",
+        "湖上风光",
+        "春日踏青"
+      ]
+    },
+    {
+      "id": "shanhang",
+      "topics": [
+        "秋叶"
+      ]
+    },
+    {
+      "id": "x6_bianzhai",
+      "topics": [
+        "秋叶"
+      ]
+    },
+    {
+      "id": "v08_seed_2",
+      "topics": [
+        "秋叶"
+      ]
+    },
+    {
+      "id": "x6_shenqiu",
+      "topics": [
+        "秋叶"
+      ]
+    },
+    {
+      "id": "x6_ruomeng",
+      "topics": [
+        "惜花感怀"
+      ]
+    },
+    {
+      "id": "x6_hanjiang",
+      "topics": [
+        "江边远眺"
+      ]
+    },
+    {
+      "id": "x6_yuejiang",
+      "topics": [
+        "江边远眺",
+        "夜泊江边"
+      ]
+    },
+    {
+      "id": "tianmen",
+      "topics": [
+        "江边远眺",
+        "江上泛舟"
+      ]
+    },
+    {
+      "id": "x6_muj",
+      "topics": [
+        "江边远眺"
+      ]
+    },
+    {
+      "id": "zhongnan",
+      "topics": [
+        "山中幽居"
+      ]
+    },
+    {
+      "id": "shanju",
+      "topics": [
+        "山中幽居"
+      ]
+    },
+    {
+      "id": "wangyue",
+      "topics": [
+        "登高远望"
+      ]
+    },
+    {
+      "id": "dengguan",
+      "topics": [
+        "登高远望"
+      ]
+    },
+    {
+      "id": "wangan",
+      "topics": [
+        "登高远望"
+      ]
+    },
+    {
+      "id": "wuyun",
+      "topics": [
+        "登高远望"
+      ]
+    },
+    {
+      "id": "x6_youlong",
+      "topics": [
+        "雨中行路"
+      ]
+    },
+    {
+      "id": "xiajiang",
+      "topics": [
+        "雨中行路"
+      ]
+    },
+    {
+      "id": "x6_zhuzhi",
+      "topics": [
+        "雨中行路"
+      ]
+    },
+    {
+      "id": "x6_youmeitang",
+      "topics": [
+        "雨中行路"
+      ]
+    },
+    {
+      "id": "x6_xueye",
+      "topics": [
+        "雪夜归途"
+      ]
+    },
+    {
+      "id": "x6_xueshan",
+      "topics": [
+        "雪夜归途"
+      ]
+    },
+    {
+      "id": "x6_shan2",
+      "topics": [
+        "边塞风光",
+        "暮色归途"
+      ]
+    },
+    {
+      "id": "x6_guanshan",
+      "topics": [
+        "边塞风光"
+      ]
+    },
+    {
+      "id": "x6_congjun2",
+      "topics": [
+        "边塞风光"
+      ]
+    },
+    {
+      "id": "x6_xuehan",
+      "topics": [
+        "边塞风光"
+      ]
+    },
+    {
+      "id": "fengqiao",
+      "topics": [
+        "夜泊江边"
+      ]
+    },
+    {
+      "id": "x6_boqin",
+      "topics": [
+        "夜泊江边"
+      ]
+    },
+    {
+      "id": "sujiande",
+      "topics": [
+        "夜泊江边"
+      ]
+    },
+    {
+      "id": "x6_qingming4",
+      "topics": [
+        "春日踏青"
+      ]
+    },
+    {
+      "id": "chunri",
+      "topics": [
+        "春日踏青"
+      ]
+    },
+    {
+      "id": "youyuan",
+      "topics": [
+        "春日踏青",
+        "闲看花开"
+      ]
+    },
+    {
+      "id": "leyou",
+      "topics": [
+        "暮色归途"
+      ]
+    },
+    {
+      "id": "x6_shuiding",
+      "topics": [
+        "暮色归途"
+      ]
+    },
+    {
+      "id": "v08_seed_25",
+      "topics": [
+        "暮色归途"
+      ]
+    },
+    {
+      "id": "yuexiang",
+      "topics": [
+        "夜雨不眠"
+      ]
+    },
+    {
+      "id": "x6_xueyin",
+      "topics": [
+        "夜雨不眠"
+      ]
+    },
+    {
+      "id": "x6_xiao",
+      "topics": [
+        "夜雨不眠"
+      ]
+    },
+    {
+      "id": "v08_seed_9",
+      "topics": [
+        "夜雨不眠"
+      ]
+    },
+    {
+      "id": "v08_seed_19",
+      "topics": [
+        "雪夜围炉"
+      ]
+    },
+    {
+      "id": "x6_sishi",
+      "topics": [
+        "田间劳作"
+      ]
+    },
+    {
+      "id": "shihu",
+      "topics": [
+        "田间劳作"
+      ]
+    },
+    {
+      "id": "guiyuan3",
+      "topics": [
+        "田间劳作"
+      ]
+    },
+    {
+      "id": "chunxiao",
+      "topics": [
+        "清晨闻鸟"
+      ]
+    },
+    {
+      "id": "jue",
+      "topics": [
+        "清晨闻鸟"
+      ]
+    },
+    {
+      "id": "x6_chuncao",
+      "topics": [
+        "清晨闻鸟"
+      ]
+    },
+    {
+      "id": "v08_seed_8",
+      "topics": [
+        "清晨闻鸟"
+      ]
+    },
+    {
+      "id": "x6_youju",
+      "topics": [
+        "山间访友"
+      ]
+    },
+    {
+      "id": "x6_xianyun",
+      "topics": [
+        "山间访友"
+      ]
+    },
+    {
+      "id": "x6_yuelu",
+      "topics": [
+        "月下饮酒"
+      ]
+    },
+    {
+      "id": "shuidiao",
+      "topics": [
+        "月下饮酒"
+      ]
+    },
+    {
+      "id": "x6_yinyue",
+      "topics": [
+        "月下饮酒"
+      ]
+    },
+    {
+      "id": "wangjiang",
+      "topics": [
+        "茶叙友人"
+      ]
+    },
+    {
+      "id": "x6_chaye",
+      "topics": [
+        "茶叙友人"
+      ]
+    },
+    {
+      "id": "v08_seed_18",
+      "topics": [
+        "茶叙友人"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "人生阶段",
+      "topics": [
+        "求学立志",
+        "青春年华",
+        "初露锋芒",
+        "人生转折",
+        "告别旧日",
+        "晚年自勉",
+        "回望往事",
+        "远行启程",
+        "久客归来",
+        "归隐田园"
+      ]
+    },
+    {
+      "name": "人情往来",
+      "topics": [
+        "朋友鼓励",
+        "慰藉友人",
+        "送友远行",
+        "故人来访",
+        "把酒言欢",
+        "知音难遇",
+        "面对流言",
+        "不慕权贵",
+        "自省反思",
+        "共情与关怀"
+      ]
+    },
+    {
+      "name": "花木意象",
+      "topics": [
+        "梅花",
+        "菊花",
+        "桃花",
+        "荷花",
+        "杨柳",
+        "竹影",
+        "山间花木",
+        "春草",
+        "秋叶",
+        "惜花感怀"
+      ]
+    },
+    {
+      "name": "山水行旅",
+      "topics": [
+        "江边远眺",
+        "山中幽居",
+        "登高远望",
+        "江上泛舟",
+        "雨中行路",
+        "雪夜归途",
+        "边塞风光",
+        "湖上风光",
+        "夜泊江边",
+        "春日踏青"
+      ]
+    },
+    {
+      "name": "日常片刻",
+      "topics": [
+        "静夜读书",
+        "暮色归途",
+        "夜雨不眠",
+        "雪夜围炉",
+        "田间劳作",
+        "闲看花开",
+        "清晨闻鸟",
+        "山间访友",
+        "月下饮酒",
+        "茶叙友人"
       ]
     }
   ]
