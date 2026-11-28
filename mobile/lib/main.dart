@@ -175,7 +175,8 @@ class _DetailState extends State<Detail>{
     try{
       final value=await widget.store.isFavorite(id);
       if(mounted)setState(()=>saved=value);
-    }finally{if(mounted)setState(()=>busy=false);}
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('读取收藏失败')));}
+    finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> toggle()async{
     setState(()=>busy=true);
