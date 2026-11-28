@@ -70,7 +70,7 @@ class _PoetryCardPageState extends State<PoetryCardPage>{
       FittedBox(fit:BoxFit.scaleDown,child:RepaintBoundary(key:boundary,child:SizedBox(width:360,height:square?360:480,child:ColoredBox(color:colors[0],child:Padding(
         padding:const EdgeInsets.all(16),child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:colors[2])),child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
           Text('诗 境',style:TextStyle(color:colors[2],letterSpacing:5,fontSize:14)),
-          Expanded(child:Center(child:Text(selected,textAlign:TextAlign.center,style:TextStyle(fontSize:selected.runes.length>80?15:selected.runes.length>40?19:25,color:colors[1],height:1.65)))),
+          Expanded(child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:SizedBox(width:280,child:Text(selected,textAlign:TextAlign.center,style:TextStyle(fontSize:selected.runes.length>80?15:selected.runes.length>40?19:25,color:colors[1],height:1.65)))))),
           Text(attribution,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:12,color:colors[1])),
           const SizedBox(height:8),
           Text('POETRYATLAS',style:TextStyle(color:colors[2],fontSize:9,letterSpacing:2)),
