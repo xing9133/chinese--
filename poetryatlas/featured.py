@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 from collections import Counter, defaultdict
 from .curate import candidates, normalize
+from .auto_featured import select_auto
 
 def baseline(root):
     source=(root/"mobile/lib/scenes.dart").read_text(encoding="utf-8")
@@ -96,9 +97,13 @@ def main():
     p.add_argument("--output",required=True)
     p.add_argument("--limit",type=int,default=40)
     p.add_argument("--reviewed")
+    p.add_argument("--auto",action="store_true")
+    p.add_argument("--threshold",type=int,default=65)
     p.add_argument("--pack-id",default="featured-001")
     a=p.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}",a.pack_id): p.error("invalid pack id")
+    if not 20<=a.limit<=100 or not 50<=a.threshold<=100: p.error("invalid limit or threshold")
+    if a.auto and a.reviewed: p.error("choose one mode")
     root=Path(__file__).resolve().parent.parent
     records,topics=baseline(root)
     rules=json.loads((root/"poetryatlas/scene_rules.json").read_text(encoding="utf-8"))
@@ -107,7 +112,20 @@ def main():
     out.mkdir(parents=True,exist_ok=False)
     db=sqlite3.connect(Path(a.db).resolve().as_uri()+"?mode=ro",uri=True)
     try:
-        if a.reviewed:
+        if a.auto:
+            rows=select_auto(db,candidates(db,rules,min(200,a.limit*3)),a.limit,a.threshold)
+            # Internal selection flag only; output explicitly remains machine-ranked.
+            counts=Counter(r["topic"] for r in rows)
+            (out/"automatic-candidates.json").write_text(json.dumps(rows,ensure_ascii=False),encoding="utf-8")
+            # Separate schema prevents accidental import as human-curated material.
+            results=[dict(topic=r["topic"],source_id=r["source_id"],quote=r["quote"],score=r["auto_score"]) for r in rows]
+            (out/"automatic-scenes.json").write_text(json.dumps(dict(format="poetryatlas-auto-scenes",version=1,records=results),ensure_ascii=False),encoding="utf-8")
+            with (out/"automatic-originals.jsonl").open("w",encoding="utf-8") as f:
+                for ident in sorted({r["source_id"] for r in rows}):
+                    original=db.execute("SELECT id,dynasty,author,title,content FROM source WHERE id=?",(ident,)).fetchone()
+                    f.write(json.dumps(dict(zip(("id","dynasty","author","title","content"),original)),ensure_ascii=False)+"\n")
+            summary=dict(mode="automatic_unreviewed",threshold=a.threshold,associations=len(rows),distinct_source_records=len({r["source_id"] for r in rows}),by_topic={t:counts[t] for t in topics})
+        elif a.reviewed:
             rows=json.loads(Path(a.reviewed).read_text(encoding="utf-8"))
             pack,originals,links=compile_pack(db,rows,records,topics,a.pack_id)
             if not links: raise ValueError("no new approved associations")
