@@ -68,9 +68,10 @@ def render_svg(row,quote="",theme="ink",ratio="portrait"):
     for line in text.splitlines():
         lines.extend(textwrap.wrap(line,12,break_long_words=True,break_on_hyphens=False))
     if len(lines)>12: raise ValueError("card excerpt too long")
-    font=54 if len(lines)<=6 else 42
-    step=font+22
-    y=(height-160-(len(lines)-1)*step)/2
+    top,bottom=245,height-300
+    step=min(76,(bottom-top)/max(1,len(lines)-1))
+    font=min(54,step*.74)
+    y=(top+bottom-(len(lines)-1)*step)/2
     esc=html.escape
     def label(x,y,value,size,fill,anchor="middle"):
         # User/corpus text is escaped and cannot inject SVG elements.
