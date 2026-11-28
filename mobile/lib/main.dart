@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'store.dart';
+import 'auto_builder_page.dart';
 import 'anthology.dart';
 import 'anthology_page.dart';
 import 'scene_browser.dart';
@@ -165,6 +166,7 @@ class Today extends StatelessWidget {
     const SizedBox(height:20),
     Card(child:ListTile(leading:const Icon(Icons.library_books),title:const Text('经典选本'),subtitle:const Text('唐诗三百首 · 水墨唐诗 · 离线阅读'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AnthologyPage(store:store,openPoem:(row)=>openPoem(context,row)))))),
     const SizedBox(height:20),
+    Card(child:ListTile(leading:const Icon(Icons.auto_fix_high),title:const Text('一键精选构建'),subtitle:const Text('本地自动匹配150种主题 · 无需AI费用'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AutoBuilderPage(store:store,openPoem:(row)=>openPoem(context,row)))))),
     const Text('每日诗词'),
     FutureBuilder<Map<String,Object?>?>(future:store.daily(),builder:(context,snapshot){
       if(snapshot.hasError) return const Text('读取诗词失败');
