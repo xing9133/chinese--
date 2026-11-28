@@ -28,137 +28,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/poetry-data"
           cd "$RUNNER_TEMP/poetry-data"
           curl --fail --location --retry 2 "$base/checksums.txt" -o checksums.txt
-          if grep -Eq '^[0-9a-fA-F]{64} +\*?poetry\.db\.gz\s*
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.32.8'
-          channel: stable
-          cache: true
-      - name: Generate standard Android scaffold
-        shell: bash
-        run: |
-          flutter create --platforms=android --org io.poetryatlas --project-name poetry_atlas --no-pub "$RUNNER_TEMP/poetry_atlas"
-          cp -a "$RUNNER_TEMP/poetry_atlas/android" mobile/android
-          python - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          ns = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", ns)
-          a = lambda name: "{"+ns+"}"+name
-          p = Path("mobile/android/app/src/main/AndroidManifest.xml")
-          tree = ET.parse(p)
-          root = tree.getroot()
-          app = root.find("application")
-          if app is None: raise RuntimeError("Missing application manifest node")
-          app.set(a("label"), "诗境")
-          app.set(a("allowBackup"), "false")
-          app.set(a("usesCleartextTraffic"), "false")
-          for permission in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO"):
-              if not any(el.get(a("name")) == permission for el in root.findall("uses-permission")):
-                  el = ET.Element("uses-permission", {a("name"):permission})
-                  root.insert(0, el)
-          queries = root.find("queries")
-          if queries is None: queries = ET.SubElement(root, "queries")
-          for service in ("android.intent.action.TTS_SERVICE", "android.speech.RecognitionService"):
-              if not any(el.get(a("name")) == service for el in queries.findall("intent/action")):
-                  ET.SubElement(ET.SubElement(queries, "intent"), "action", {a("name"):service})
-          tree.write(p, encoding="utf-8", xml_declaration=True)
-          gradle = Path("mobile/android/app/build.gradle.kts")
-          source = gradle.read_text()
-          if "minSdk = flutter.minSdkVersion" not in source: raise RuntimeError("Unexpected minSdk configuration")
-          gradle.write_text(source.replace("minSdk = flutter.minSdkVersion","minSdk = maxOf(23, flutter.minSdkVersion)"), encoding="utf-8")
-          PY
-      - name: Resolve Flutter dependencies
-        working-directory: mobile
-        run: flutter pub get
-      - name: Analyze
-        working-directory: mobile
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Test
-        working-directory: mobile
-        run: flutter test
-      - name: Build installable debug APK
-        working-directory: mobile
-        run: flutter build apk --debug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PoetryAtlas-bundled-preset
-          path: mobile/assets/bundled_preset.json
-          if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PoetryAtlas-android-debug
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
- checksums.txt; then
+          if awk '$2=="poetry.db.gz" || $2=="*poetry.db.gz" {found=1} END {exit !found}' checksums.txt; then
             file=poetry.db.gz
-          elif grep -Eq '^[0-9a-fA-F]{64} +\*?poetry\.db\.zst\s*
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.32.8'
-          channel: stable
-          cache: true
-      - name: Generate standard Android scaffold
-        shell: bash
-        run: |
-          flutter create --platforms=android --org io.poetryatlas --project-name poetry_atlas --no-pub "$RUNNER_TEMP/poetry_atlas"
-          cp -a "$RUNNER_TEMP/poetry_atlas/android" mobile/android
-          python - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          ns = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", ns)
-          a = lambda name: "{"+ns+"}"+name
-          p = Path("mobile/android/app/src/main/AndroidManifest.xml")
-          tree = ET.parse(p)
-          root = tree.getroot()
-          app = root.find("application")
-          if app is None: raise RuntimeError("Missing application manifest node")
-          app.set(a("label"), "诗境")
-          app.set(a("allowBackup"), "false")
-          app.set(a("usesCleartextTraffic"), "false")
-          for permission in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO"):
-              if not any(el.get(a("name")) == permission for el in root.findall("uses-permission")):
-                  el = ET.Element("uses-permission", {a("name"):permission})
-                  root.insert(0, el)
-          queries = root.find("queries")
-          if queries is None: queries = ET.SubElement(root, "queries")
-          for service in ("android.intent.action.TTS_SERVICE", "android.speech.RecognitionService"):
-              if not any(el.get(a("name")) == service for el in queries.findall("intent/action")):
-                  ET.SubElement(ET.SubElement(queries, "intent"), "action", {a("name"):service})
-          tree.write(p, encoding="utf-8", xml_declaration=True)
-          gradle = Path("mobile/android/app/build.gradle.kts")
-          source = gradle.read_text()
-          if "minSdk = flutter.minSdkVersion" not in source: raise RuntimeError("Unexpected minSdk configuration")
-          gradle.write_text(source.replace("minSdk = flutter.minSdkVersion","minSdk = maxOf(23, flutter.minSdkVersion)"), encoding="utf-8")
-          PY
-      - name: Resolve Flutter dependencies
-        working-directory: mobile
-        run: flutter pub get
-      - name: Analyze
-        working-directory: mobile
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Test
-        working-directory: mobile
-        run: flutter test
-      - name: Build installable debug APK
-        working-directory: mobile
-        run: flutter build apk --debug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PoetryAtlas-android-debug
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
- checksums.txt; then
+          elif awk '$2=="poetry.db.zst" || $2=="*poetry.db.zst" {found=1} END {exit !found}' checksums.txt; then
             file=poetry.db.zst
           else
             echo "Missing official database checksum" >&2
@@ -168,8 +40,14 @@ jobs:
           awk -v f="$file" '$2 == f || $2 == "*" f {print $1 "  " f}' checksums.txt > selected.sha256
           test "$(wc -l < selected.sha256)" -eq 1
           sha256sum -c selected.sha256
-          if [ "$file" = poetry.db.gz ]; then gzip -dc "$file" > poetry.db; else zstd -d --long=27 -c "$file" > poetry.db; fi
+          if [ "$file" = poetry.db.gz ]; then
+            gzip -dc "$file" > poetry.db
+          else
+            command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install -y zstd; }
+            zstd -d --long=27 -c "$file" > poetry.db
+          fi
           cd "$GITHUB_WORKSPACE"
+          python -m unittest poetryatlas.test_preset -v
           python -m poetryatlas.preset --db "$RUNNER_TEMP/poetry-data/poetry.db" --output mobile/assets/bundled_preset.json --limit 50 --threshold 65
           python - <<'PY'
           import json, os
@@ -177,11 +55,12 @@ jobs:
           p=json.loads(Path("mobile/assets/bundled_preset.json").read_text())
           assert p["records"] and len(p["coverage"])==150
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
-              f.write("### Bundled preset coverage\n\n")
-              f.write(f"Added associations: {len(p['records'])}; distinct originals: {len(p['originals'])}\n\n")
-              f.write("| Topic | Existing | Added | Total |\n|---|---:|---:|---:|\n")
+              print("### Bundled preset coverage", file=f)
+              print(f"Added associations: {len(p['records'])}; distinct originals: {len(p['originals'])}",file=f)
+              print("| Topic | Existing | Added | Total |",file=f)
+              print("|---|---:|---:|---:|",file=f)
               for t,r in p["coverage"].items():
-                  f.write(f"| {t} | {r['existing']} | {r['added']} | {r['total']} |\n")
+                  print(f"| {t} | {r['existing']} | {r['added']} | {r['total']} |",file=f)
           PY
       - uses: actions/setup-java@v4
         with:
