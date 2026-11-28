@@ -8,6 +8,7 @@ from .storage import connect, validate
 from .share import poem
 from .cli import BatchResult
 from .seek import verified_quote
+from .search import refresh_one
 
 VERSION="appreciation-v1"
 DEEP_FIELDS=("background","appreciation","techniques","life_insight","uncertainties")
@@ -27,7 +28,7 @@ def cached(db,ident):
     base=db.execute("SELECT payload,model,prompt_version,review_status FROM enrichment WHERE id=?",(ident,)).fetchone()
     deep=db.execute("SELECT payload,model,prompt_version,usage,created_at FROM appreciation_cache WHERE poem_id=? ORDER BY seq DESC LIMIT 1",(ident,)).fetchone()
     return {"basic":dict(payload=json.loads(base[0]),model=base[1],version=base[2],review_status=base[3]) if base and base[3]!="rejected" else None,
-        "deep":dict(payload=json.loads(deep[0]),model=deep[1],version=deep[2],usage=json.loads(deep[3]) if deep[3] else None,created_at=deep[4],review_status="unreviewed") if deep and not(base and base[3]=="rejected") else None,
+        "deep":dict(payload=json.loads(deep[0]),model=deep[1],version=deep[2],usage=json.loads(deep[3]) if deep[3] else None,created_at=deep[4],review_status="unreviewed") if deep and base and base[3]!="rejected" else None,
         "rejected":bool(base and base[3]=="rejected")}
 
 def request_notes(provider,row,timeout=120):
@@ -87,9 +88,10 @@ def appreciate(db,ident,execute=False,refresh=False,provider=None,call=request_n
             # Never replace reviewed or previously saved basic enrichment.
             db.execute("INSERT OR IGNORE INTO enrichment(id,payload,model,prompt_version) VALUES(?,?,?,?)",(ident,json.dumps(basic,ensure_ascii=False),provider[1],VERSION))
             status=db.execute("SELECT review_status FROM enrichment WHERE id=?",(ident,)).fetchone()[0]
-            if status=="rejected": return result("review_required",True,usage)
-            db.execute("INSERT INTO appreciation_cache(poem_id,payload,model,prompt_version,usage) VALUES(?,?,?,?,?)",(ident,json.dumps(deep,ensure_ascii=False),provider[1],VERSION,json.dumps(usage)))
-        return result("generated",True,usage)
+            if status!="rejected":
+                db.execute("INSERT INTO appreciation_cache(poem_id,payload,model,prompt_version,usage) VALUES(?,?,?,?,?)",(ident,json.dumps(deep,ensure_ascii=False),provider[1],VERSION,json.dumps(usage)))
+                refresh_one(db,ident)
+        return result("review_required" if status=="rejected" else "generated",True,usage)
     finally:
         with db: db.execute("DELETE FROM appreciation_inflight WHERE poem_id=?",(ident,))
 
