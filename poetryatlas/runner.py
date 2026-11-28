@@ -1,5 +1,6 @@
 """Concurrent, budgeted enrichment runner. One scheduler per database recommended."""
 import argparse
+import json
 import os
 import sqlite3
 import time
@@ -23,6 +24,10 @@ def ledger(db):
         id INTEGER PRIMARY KEY, day TEXT NOT NULL DEFAULT (date('now')),
         cost TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL,
         poems INTEGER NOT NULL, saved INTEGER NOT NULL DEFAULT 0)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS request_details(
+        request_id INTEGER PRIMARY KEY REFERENCES request_ledger(id),
+        prompt_tokens INTEGER, completion_tokens INTEGER, total_tokens INTEGER,
+        error_kind TEXT, failed_ids TEXT NOT NULL)""")
     db.commit()
 
 def reserve(db, price, daily, model, count):
@@ -56,9 +61,10 @@ def run(db, args, call=request_batch, stop=None):
                     else: stop.wait(args.interval)
             if not jobs: break
             for ident,batch,future in jobs:
-                lookup={r["id"]:r for r in batch}; seen=set(); status="failed"
+                lookup={r["id"]:r for r in batch}; seen=set(); status="failed"; usage={}; error=None
                 try:
                     items=future.result()
+                    usage=getattr(items,"usage",{})
                     for item in items:
                         if not isinstance(item,dict) or not isinstance(item.get("id"),str): continue
                         key=item["id"]
@@ -68,13 +74,17 @@ def run(db, args, call=request_batch, stop=None):
                             seen.add(key)
                         except ValueError: pass
                     status="complete" if len(seen)==len(batch) else "partial"
-                except Exception:
+                    if status=="partial": error="missing_or_invalid_records"
+                except Exception as exc:
                     status="failed"
+                    error=type(exc).__name__
+                    if isinstance(getattr(exc,"code",None),int): error+=":"+str(exc.code)
                 # Avoid repeatedly charging for a poison batch within one run.
                 failed.update(set(lookup)-seen)
                 saved_total+=len(seen)
                 with db:
                     db.execute("UPDATE request_ledger SET status=?,saved=? WHERE id=?",(status,len(seen),ident))
+                    db.execute("INSERT INTO request_details VALUES(?,?,?,?,?,?)",(ident,usage.get("prompt_tokens"),usage.get("completion_tokens"),usage.get("total_tokens"),error,json.dumps(sorted(set(lookup)-seen))))
                 print("request",ident,status,len(seen),"/",len(batch),flush=True)
     return count,saved_total
 
