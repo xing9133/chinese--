@@ -14,8 +14,11 @@ on:
       mode:
         description: 'Scan candidates or compile manually reviewed records'
         type: choice
-        options: [scan, reviewed]
-        default: scan
+        options: [auto, scan, reviewed]
+        default: auto
+      threshold:
+        description: 'Automatic heuristic score threshold (50–100)'
+        default: '65'
       reviewed_path:
         description: 'Repository-relative JSON path (reviewed mode only)'
         default: 'content/reviewed.json'
@@ -48,10 +51,13 @@ jobs:
           MODE: ${{ inputs.mode }}
           LIMIT: ${{ inputs.per_topic }}
           REVIEWED: ${{ inputs.reviewed_path }}
+          THRESHOLD: ${{ inputs.threshold }}
           PACK_ID: ${{ inputs.pack_id }}
         run: |
           if [ "$MODE" = reviewed ]; then
             python -m poetryatlas.featured --db work/corpus.db --output output --reviewed "$REVIEWED" --pack-id "$PACK_ID"
+          elif [ "$MODE" = auto ]; then
+            python -m poetryatlas.featured --db work/corpus.db --output output --limit "$LIMIT" --auto --threshold "$THRESHOLD"
           else
             python -m poetryatlas.featured --db work/corpus.db --output output --limit "$LIMIT"
           fi
