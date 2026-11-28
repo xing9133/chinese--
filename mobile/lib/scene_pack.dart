@@ -1,0 +1,108 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'scenes.dart';
+import 'store.dart';
+
+const maxScenePackBytes=5*1024*1024;
+const bundledScenePack='assets/scenes_expansion.json';
+
+class SceneCatalog {
+  SceneCatalog(Map<String,ClassicExcerpt> excerpts,List<SceneGroup> groups)
+    : excerpts=Map.unmodifiable(excerpts),groups=List.unmodifiable(groups);
+  final Map<String,ClassicExcerpt> excerpts;
+  final List<SceneGroup> groups;
+  factory SceneCatalog.baseline()=>SceneCatalog(baseClassics,baseSceneGroups);
+}
+class ScenePack {
+  ScenePack(this.id,this.catalog);
+  final String id;
+  final SceneCatalog catalog;
+}
+String _text(dynamic value,int limit){
+  if(value is! String||value.trim().isEmpty||value.length>limit)throw const FormatException('精选包字段无效');
+  return value.trim();
+}
+String _id(dynamic value){
+  final s=_text(value,100);
+  if(!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(s))throw const FormatException('精选包ID无效');
+  return s;
+}
+
+ScenePack applyScenePack(SceneCatalog base,String raw){
+  if(utf8.encode(raw).length>maxScenePackBytes)throw const FormatException('精选包过大');
+  final obj=jsonDecode(raw);
+  if(obj is! Map||obj['format']!='poetryatlas-scene-pack'||obj['version']!=1)throw const FormatException('精选包版本无效');
+  final packId=_id(obj['id']);
+  final records=obj['records'],links=obj['links']??[];
+  if(records is! List||links is! List||records.length>10000||links.length>10000)throw const FormatException('精选包记录无效');
+  final excerpts=Map<String,ClassicExcerpt>.of(base.excerpts);
+  final topics=<String,Set<String>>{for(final group in base.groups)for(final s in group.scenes)s.name:s.ids.toSet()};
+  void attach(String id,dynamic values){
+    if(values is! List||values.isEmpty||values.length>100)throw const FormatException('主题关联无效');
+    for(final value in values){
+      final topic=_text(value,100);
+      final target=topics[topic];
+      if(target==null)throw const FormatException('未知主题');
+      target.add(id);
+    }
+  }
+  for(final item in records){
+    if(item is! Map)throw const FormatException('记录无效');
+    final id=_id(item['id']);
+    if(excerpts.containsKey(id))throw const FormatException('名句ID冲突');
+    final p=ClassicExcerpt(_text(item['dynasty'],40),_text(item['author'],100),_text(item['title'],250),_text(item['quote'],500));
+    excerpts[id]=p;
+    attach(id,item['topics']);
+  }
+  for(final item in links){
+    if(item is! Map)throw const FormatException('关联无效');
+    final id=_id(item['id']);
+    if(!excerpts.containsKey(id))throw const FormatException('名句不存在');
+    attach(id,item['topics']);
+  }
+  return ScenePack(packId,SceneCatalog(excerpts,[
+    for(final g in base.groups)SceneGroup(g.name,List.unmodifiable([
+      for(final s in g.scenes)Scene(s.name,List.unmodifiable(topics[s.name]!)),
+    ])),
+  ]));
+}
+
+SceneCatalog _current=SceneCatalog.baseline();
+String _bundledId='';
+int skippedScenePacks=0;
+void _publish(SceneCatalog catalog){
+  _current=catalog;classics=catalog.excerpts;sceneGroups=catalog.groups;
+}
+Future<void> initializeScenePacks(PoetryStore store)async{
+  final raw=await rootBundle.loadString(bundledScenePack);
+  final bundled=applyScenePack(SceneCatalog.baseline(),raw);
+  _bundledId=bundled.id;
+  var catalog=bundled.catalog;
+  await store.db.execute('CREATE TABLE IF NOT EXISTS scene_packs(seq INTEGER PRIMARY KEY, pack_id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL)');
+  final rows=await store.db.query('scene_packs',orderBy:'seq ASC');
+  skippedScenePacks=0;
+  for(final row in rows){
+    try{
+      final pack=applyScenePack(catalog,row['payload'] as String);
+      if(pack.id==_bundledId)throw const FormatException('内置包冲突');
+      catalog=pack.catalog;
+    }catch(_){skippedScenePacks++;}
+  }
+  _publish(catalog);
+}
+Future<int> importScenePack(PoetryStore store,String path)async{
+  final file=File(path);
+  if(await file.length()>maxScenePackBytes)throw const FormatException('精选包过大');
+  final raw=await file.readAsString();
+  final previous=_current.excerpts.length;
+  final parsed=applyScenePack(_current,raw);
+  if(parsed.id==_bundledId)throw const FormatException('内置包不可重复导入');
+  await store.db.transaction((txn)async{
+    final existing=await txn.query('scene_packs',columns:['pack_id'],where:'pack_id=?',whereArgs:[parsed.id]);
+    if(existing.isNotEmpty)throw const FormatException('精选包已导入');
+    await txn.insert('scene_packs',{'pack_id':parsed.id,'payload':raw});
+  });
+  _publish(parsed.catalog);
+  return parsed.catalog.excerpts.length-previous;
+}
