@@ -1,6 +1,7 @@
 """Offline candidate selection for scene editors; never auto-publish matches."""
 import argparse
 import hashlib
+import heapq
 import json
 import re
 import sqlite3
@@ -46,23 +47,45 @@ def normalize(s):
 def candidates(db,rules,limit):
     """Bounded results per topic, with a single excerpt per source work."""
     result=[]
+    if not 1<=limit<=200:
+        raise ValueError("invalid candidate limit")
     for topic,words in rules.items():
-        if not isinstance(words,list) or not words or len(words)>30 or any(not isinstance(w,str) or not w or len(w)>30 for w in words):
+        if not isinstance(topic,str) or not topic.strip() or not isinstance(words,list) or not words or len(words)>30 or any(not isinstance(w,str) or not w or len(w)>30 for w in words):
             raise ValueError("invalid keywords")
+        words=list(dict.fromkeys(words))
         clauses=" OR ".join("instr(content,?)>0 OR instr(title,?)>0" for _ in words)
         args=[w for w in words for _ in range(2)]
         rows=db.execute("SELECT id,dynasty,author,title,content FROM source WHERE "+clauses+" ORDER BY id",args)
-        seen=set()
+        # Retain a bounded ranked pool; longer matched phrases receive more weight.
+        pool=[]
         for ident,dynasty,author,title,content in rows:
-            if (author,title) in seen or not dynasty or not author or not title: continue
-            # Preserve original punctuation, exact consecutive text, never synthesize lines.
-            segments=list(re.finditer(r"[^。！？；\n]+[。！？；]?",content))
-            options=[(sum(w in m.group() for w in words),m.group().strip()) for m in segments if 4<=len(m.group().strip())<=120]
+            if not dynasty or not author or not title: continue
+            segments=re.finditer(r"[^。！？；\n]+[。！？；]?",content)
+            options=[]
+            for match in segments:
+                quote=match.group().strip()
+                if not 4<=len(quote)<=120: continue
+                matched=[w for w in words if w in quote]
+                if matched: options.append((sum(len(w)**2 for w in matched),quote,matched))
             if not options: continue
-            score,quote=max(options,key=lambda x:x[0])
-            if score==0: continue
-            seen.add((author,title))
-            result.append(dict(topic=topic,source_id=ident,dynasty=dynasty,author=author,title=title,quote=quote,approved=False))
+            score,quote,matched=max(options,key=lambda x:x[0])
+            score+=sum(len(w) for w in words if w in title)
+            row=dict(topic=topic,source_id=ident,dynasty=dynasty,author=author,title=title,quote=quote,score=score,matched_terms=matched,approved=False)
+            item=(score,ident,row)
+            if len(pool)<limit*8: heapq.heappush(pool,item)
+            elif item[:2]>pool[0][:2]: heapq.heapreplace(pool,item)
+        seen=set()
+        authors={}
+        # Prefer diverse authors; if necessary fill remaining slots without author cap.
+        ranked=sorted(pool,key=lambda x:(-x[0],x[1]))
+        for capped in (True,False):
+            for _,_,row in ranked:
+                key=(row["author"],row["title"],normalize(row["quote"]))
+                if key in seen or (capped and authors.get(row["author"],0)>=3): continue
+                seen.add(key)
+                authors[row["author"]]=authors.get(row["author"],0)+1
+                result.append(row)
+                if len(seen)>=limit: break
             if len(seen)>=limit: break
     return result
 
@@ -85,17 +108,24 @@ def main():
     p.add_argument("--db",default="poetryatlas.db")
     sub=p.add_subparsers(dest="action",required=True)
     scan=sub.add_parser("scan");scan.add_argument("output");scan.add_argument("--rules");scan.add_argument("--limit",type=int,default=40)
-    build=sub.add_parser("build");build.add_argument("reviewed");build.add_argument("output");build.add_argument("--pack-id",required=True)
+    build=sub.add_parser("build");build.add_argument("reviewed");build.add_argument("output");build.add_argument("--pack-id",required=True);build.add_argument("--originals",help="also export approved full texts as mobile JSONL")
     a=p.parse_args()
     db=sqlite3.connect(Path(a.db).resolve().as_uri()+"?mode=ro",uri=True)
     try:
         if a.action=="scan":
             if not 1<=a.limit<=200: p.error("limit 1..200")
-            rules=json.loads(Path(a.rules).read_text(encoding="utf-8")) if a.rules else KEYWORDS
+            rules=json.loads((Path(a.rules) if a.rules else Path(__file__).with_name('scene_rules.json')).read_text(encoding="utf-8"))
             result=candidates(db,rules,a.limit)
         else:
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}",a.pack_id): p.error("invalid pack ID")
-            result=build_pack(db,json.loads(Path(a.reviewed).read_text(encoding="utf-8")),a.pack_id)
+            reviewed=json.loads(Path(a.reviewed).read_text(encoding="utf-8"))
+            result=build_pack(db,reviewed,a.pack_id)
+            if a.originals:
+                if Path(a.output).exists(): raise FileExistsError(a.output)
+                with open(a.originals,'x',encoding='utf-8') as f:
+                    for ident in sorted({r['source_id'] for r in reviewed if r.get('approved') is True}):
+                        row=db.execute('SELECT id,dynasty,author,title,content FROM source WHERE id=?',(ident,)).fetchone()
+                        f.write(json.dumps(dict(zip(('id','dynasty','author','title','content'),row)),ensure_ascii=False)+'\\n')
         with open(a.output,"x",encoding="utf-8") as f: json.dump(result,f,ensure_ascii=False,indent=2)
     finally: db.close()
 
