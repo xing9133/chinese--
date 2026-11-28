@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'store.dart';
 import 'scene_browser.dart';
+import 'ai_pages.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,7 +70,8 @@ class _HomeState extends State<Home> {
         FutureBuilder<int>(future:widget.store.count(),builder:(context,snapshot)=>Text('已导入：${snapshot.data ?? "—"} 首')),
         const SizedBox(height:16),
         FilledButton.icon(onPressed:importing?null:importCorpus,icon:const Icon(Icons.download),label:Text(importing?'正在导入…':'导入诗词 JSONL')),
-        const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('原文、收藏及笔记保存在设备本地。此版本仅提供离线字词检索，尚未接入在线 AI。')),
+        OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings),label:const Text('AI接口设置')),
+        const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('原文、收藏及笔记保存在设备本地。AI寻诗需主动确认联网和费用。')),
       ]),
     ];
     return Scaffold(appBar:AppBar(title:const Text('诗境 · PoetryAtlas')),body:KeyedSubtree(key:ValueKey('$tab:$revision'),child:pages[tab]),
@@ -99,8 +101,10 @@ class Today extends StatelessWidget {
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneBrowser(
         store:store,
         openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row))),
-        openSearch:(query)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('自由寻诗 · 本地诗库')),body:Library(store:store,initialQuery:query)))),
+        openSearch:(query)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FreeSeek(store:store,initialQuery:query,openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row)))))),
       )))),
+    const SizedBox(height:20),
+    FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FreeSeek(store:store,openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row)))))),icon:const Icon(Icons.auto_awesome),label:const Text('自由寻诗 · AI')),
     const SizedBox(height:20),
     const Text('每日诗词'),
     FutureBuilder<Map<String,Object?>?>(future:store.daily(),builder:(context,snapshot){
