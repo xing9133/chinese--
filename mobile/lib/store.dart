@@ -23,6 +23,15 @@ class PoetryStore {
     return PoetryStore(db);
   }
 
+  static String normalized(String text)=>text.replaceAll(RegExp(r'[\s\p{P}]',unicode:true),'');
+  Future<Map<String,Object?>?> findExcerpt(String author,String excerpt,{String? title}) async {
+    final needle=normalized(excerpt);
+    if(needle.runes.length<4||needle.runes.length>200||author.isEmpty)return null;
+    final rows=await db.query('source',where:title==null?'author=?':'author=? AND title=?',whereArgs:title==null?[author]:[author,title]);
+    final matches=rows.where((r)=>normalized(r['content'] as String).contains(needle)).take(2).toList();
+    return matches.length==1?matches.first:null;
+  }
+
   Future<int> count() async => Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM source')) ?? 0;
 
   Future<int> importJsonl(String path) async {
