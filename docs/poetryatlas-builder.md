@@ -34,3 +34,12 @@ python -m poetryatlas.runner --batch 50 --workers 2 --price 0.05 --daily 2 --max
 python -m unittest discover -s poetryatlas -p 'test_*.py' -v
 ```
 测试使用内存 SQLite 与模拟模型响应，不调用付费 API。真实 API、全量导入及上游 Go 集成须另行验证。
+
+## 本地 Web 管理界面
+
+```sh
+python -m poetryatlas.dashboard --db poetryatlas.db --port 8765
+```
+浏览器访问 http://127.0.0.1:8765 。先用上述导入工具导入诗词，再启动管理界面。模型地址、名称与密钥由本机环境变量提供。启动真实请求需要勾选确认；停止后已派发请求仍会返回并保存。恢复时继续处理未完成诗词。不要同时运行 CLI 生成器或多个管理实例。页面手动刷新，当前仅提供按次预估账本，不是供应商真实账单；人工模式导入只显示拒绝数量，详细拒绝记录请使用 CLI。不要将服务暴露至公网。
+
+CI 配置：.github/workflows/poetryatlas-tests.yml，触发 push、PR 或手动运行。不使用真实模型接口。Fork 仓库可能需要在 Actions 页面启用工作流。实际测试结果以 Actions 日志为准。
