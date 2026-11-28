@@ -66,7 +66,7 @@ def compile_pack(db, rows, records, topics, pack_id):
     if any(len(r["topics"])>100 for r in new.values()) or any(len(t)>100 for t in links.values()):
         raise ValueError("more than 100 associations for an excerpt; split review by topic")
     pack=dict(format="poetryatlas-scene-pack",version=1,id=pack_id,records=list(new.values()),links=[dict(id=i,topics=sorted(t)) for i,t in sorted(links.items())])
-    if len(new)>10000 or len(links)>10000 or len(json.dumps(pack,ensure_ascii=False).encode())>5*1024*1024:
+    if len(new)>10000 or len(links)>10000 or len(json.dumps(pack,ensure_ascii=False,separators=(",",":")).encode())>5*1024*1024:
         raise ValueError("pack exceeds Android limit; split review")
     return pack,originals,seen
 
@@ -84,10 +84,10 @@ let page=0;
 for(const name of new Set(rows.map(r=>r.topic))){const o=document.createElement('option');o.value=name;o.textContent=name;topic.append(o)}
 function render(){list.replaceChildren();const items=rows.filter(r=>r.topic===topic.value);page=Math.max(0,Math.min(page,Math.ceil(items.length/20)-1));for(const r of items.slice(page*20,page*20+20)){
 const a=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),meta=document.createElement('small'),label=document.createElement('label'),check=document.createElement('input');
-h.textContent=r.author+'《'+r.title+'》';p.textContent=r.quote;meta.textContent='关键词：'+(r.matched_terms||[]).join('、')+' · 评分 '+r.score;check.type='checkbox';check.checked=r.approved===true;check.onchange=()=>{r.approved=check.checked;update()};label.append(check,' 批准此主题关联');a.append(h,p,meta,document.createElement('br'),label);list.append(a)}update()}
+h.textContent=r.author+'《'+r.title+'》';p.textContent=r.quote;meta.textContent='关键词：'+(r.matched_terms||[]).join('、')+' · 评分 '+r.score;check.type='checkbox';check.checked=r.approved===true;check.onchange=()=>{r.approved=check.checked;update()};label.append(check,' 批准此主题关联');const details=document.createElement('details'),summary=document.createElement('summary'),full=document.createElement('p');summary.textContent='查看完整原文';full.textContent=r.full_text||'';details.append(summary,full);a.append(h,p,meta,details,label);list.append(a)}update()}
 function update(){status.textContent='第 '+(page+1)+' 页 · 已批准 '+rows.filter(r=>r.approved===true).length+' / '+rows.length}
 topic.onchange=()=>{page=0;render()};document.getElementById('prev').onclick=()=>{page--;render()};document.getElementById('next').onclick=()=>{page++;render()};
-document.getElementById('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='reviewed.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};render();
+document.getElementById('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(rows.map(({full_text,...r})=>r),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='reviewed.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};render();
 </script></html>"""
 
 def main():
@@ -111,14 +111,18 @@ def main():
             rows=json.loads(Path(a.reviewed).read_text(encoding="utf-8"))
             pack,originals,links=compile_pack(db,rows,records,topics,a.pack_id)
             if not links: raise ValueError("no new approved associations")
-            (out/"featured-scenes.json").write_text(json.dumps(pack,ensure_ascii=False,indent=2),encoding="utf-8")
+            (out/"featured-scenes.json").write_text(json.dumps(pack,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
             with (out/"featured-originals.jsonl").open("w",encoding="utf-8") as f:
                 for ident in sorted(originals): f.write(json.dumps(originals[ident],ensure_ascii=False)+"\n")
             summary=dict(mode="reviewed",new_excerpts=len(pack["records"]),new_associations=len(links),original_records=len(originals))
         else:
             rows=candidates(db,rules,a.limit)
             (out/"candidates.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")
-            (out/"review.html").write_text(review_html(rows),encoding="utf-8")
+            review_rows=[]
+            for row in rows:
+                original=db.execute("SELECT content FROM source WHERE id=?",(row["source_id"],)).fetchone()
+                review_rows.append(dict(row,full_text=original[0]))
+            (out/"review.html").write_text(review_html(review_rows),encoding="utf-8")
             counts=Counter(r["topic"] for r in rows)
             summary=dict(mode="unreviewed",topics=len(topics),candidate_associations=len(rows),distinct_source_records=len({r["source_id"] for r in rows}),approved=0,by_topic={t:counts[t] for t in topics})
         (out/"manifest.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
