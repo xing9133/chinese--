@@ -4,7 +4,7 @@ class ClassicExcerpt {
   const ClassicExcerpt(this.dynasty,this.author,this.title,this.quote);
   final String dynasty,author,title,quote;
 }
-const classics=<String,ClassicExcerpt>{
+const baseClassics=<String,ClassicExcerpt>{
   'dingfengbo':ClassicExcerpt('宋','苏轼','定风波','回首向来萧瑟处，归去，也无风雨也无晴。'),
   'zhushi':ClassicExcerpt('清','郑燮','竹石','千磨万击还坚劲，任尔东西南北风。'),
   'xinglu':ClassicExcerpt('唐','李白','行路难·其一','长风破浪会有时，直挂云帆济沧海。'),
@@ -143,7 +143,7 @@ class SceneGroup {
   final String name;
   final List<Scene> scenes;
 }
-const sceneGroups=<SceneGroup>[
+const baseSceneGroups=<SceneGroup>[
   SceneGroup('人生哲理',[
     Scene('人生如梦',['linjiang','duan','niannujiao']),Scene('岁月流逝',['daibei','duan','huanxisha']),Scene('世事无常',['wuyi','shuidiao','niannujiao','duge','langtao']),Scene('得失随缘',['dingfengbo','zhongnan']),Scene('知足常乐',['yintao','guoguren']),Scene('人生选择',['zhongnan','dengguan','yu']),Scene('珍惜当下',['jinjiu','wangjiang','chongyang']),Scene('看淡名利',['yintao','yuxing','duge','lvye']),Scene('人生遗憾',['jinse','pozh','huanxisha']),Scene('生命感悟',['linjiang','guicui','langtao','lvye','qingming2','fuchun']),
   ]),
@@ -175,3 +175,7 @@ const sceneGroups=<SceneGroup>[
     Scene('春节',['yuandan']),Scene('元宵',['qingyu','shengchazi']),Scene('清明',['qingming','qingming2']),Scene('端午',['duanwu']),Scene('七夕',['queqiao','qixi']),Scene('中秋',['shuidiao2','shuidiao','zhongqiu']),Scene('重阳',['jiuyue','chongyang']),Scene('新年展望',['yuandan','dengguan','chunri']),Scene('生日感悟',['guicui','daibei','fuchun']),Scene('岁末回顾',['daibei','linjiang','niannujiao','chuyu']),
   ]),
 ];
+
+// Runtime catalog extends immutable baseline with validated data packs.
+Map<String,ClassicExcerpt> classics=Map.unmodifiable(baseClassics);
+List<SceneGroup> sceneGroups=List.unmodifiable(baseSceneGroups);
