@@ -26,13 +26,14 @@ class _VoiceInputState extends State<VoiceInput> with WidgetsBindingObserver{
   Future<void> start()async{
     if(busy||listening)return;
     setState(()=>busy=true);
+    widget.onListening(true);
     try{
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('使用普通话语音输入？'),
         content:const Text('麦克风仅在主动开启时使用。系统识别服务可能联网处理音频；识别文字可编辑，不会自动提交给寻诗模型。'),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('开始'))]));
       if(yes!=true||!mounted)return;
-      final ready=await speech.initialize(onStatus:(s){if(s=='done'||s=='notListening')change(false);},onError:(e){accepting=false;change(false);if(mounted)setState(()=>status='语音识别失败，请检查权限和系统识别服务');});
+      final ready=await speech.initialize(options:[stt.SpeechToText.androidNoBluetooth],onStatus:(s){if(s=='done'){accepting=false;change(false);}},onError:(e){accepting=false;change(false);if(mounted)setState(()=>status='语音识别失败，请检查权限和系统识别服务');});
       if(!mounted)return;
       if(!ready){setState(()=>status='麦克风或语音识别不可用');return;}
       final locales=await speech.locales();
@@ -45,7 +46,7 @@ class _VoiceInputState extends State<VoiceInput> with WidgetsBindingObserver{
         if(mounted&&accepting&&r.recognizedWords.isNotEmpty)widget.onResult(r.recognizedWords);
       });
     }catch(_){accepting=false;change(false);if(mounted)setState(()=>status='无法启动语音识别');}
-    finally{if(mounted)setState(()=>busy=false);}
+    finally{if(mounted){setState(()=>busy=false);if(!listening)widget.onListening(false);}}
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.paused||state==AppLifecycleState.detached)stop();}
   @override void dispose(){accepting=false;WidgetsBinding.instance.removeObserver(this);speech.cancel();super.dispose();}
