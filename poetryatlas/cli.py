@@ -14,6 +14,11 @@ summary 为简短摘要，emotions、themes、scenes、imagery、modern_examples
 quotes 均为字符串数组。modern_examples 是适用现代生活描述；quotes 必须逐字
 来自输入原文。无法确定时说明不确定，标签不强行推断。不要输出 Markdown。"""
 
+class BatchResult(list):
+    def __init__(self, items, usage):
+        super().__init__(items)
+        self.usage = {k:v for k,v in (usage or {}).items() if k in ("prompt_tokens","completion_tokens","total_tokens") and type(v) is int and v>=0} if isinstance(usage,dict) else {}
+
 def request_batch(base, model, key, rows, max_tokens, timeout):
     body = json.dumps({"model":model,"messages":[{"role":"system","content":PROMPT},
         {"role":"user","content":json.dumps(rows,ensure_ascii=False)}],
@@ -28,7 +33,7 @@ def request_batch(base, model, key, rows, max_tokens, timeout):
     items=json.loads(choice["message"]["content"])["items"]
     if not isinstance(items,list):
         raise ValueError("items must be an array")
-    return items
+    return BatchResult(items,result.get("usage"))
 
 def main():
     p=argparse.ArgumentParser()
