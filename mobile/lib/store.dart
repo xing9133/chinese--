@@ -9,9 +9,10 @@ class PoetryStore {
 
   static Future<PoetryStore> open() async {
     final db = await openDatabase(p.join(await getDatabasesPath(), 'poetryatlas.db'),
-      version: 3,
+      version: 4,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys=ON'),
       onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 4) await createJournalTable(db);
         if (oldVersion < 3) await createNotesTable(db);
         if (oldVersion < 2) await db.execute('CREATE TABLE daily_poem(day TEXT PRIMARY KEY, id TEXT NOT NULL REFERENCES source(id))');
       },
@@ -20,10 +21,37 @@ class PoetryStore {
         await db.execute('CREATE TABLE daily_poem(day TEXT PRIMARY KEY, id TEXT NOT NULL REFERENCES source(id))');
         await db.execute('CREATE INDEX source_title_author ON source(title,author)');
         await createNotesTable(db);
+        await createJournalTable(db);
         await db.execute('CREATE TABLE favorites(id TEXT PRIMARY KEY REFERENCES source(id), note TEXT NOT NULL DEFAULT \'\', saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
       });
     return PoetryStore(db);
   }
+
+  static Future<void> createJournalTable(Database db) async {
+    await db.execute('CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY, day TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, poem_title TEXT NOT NULL, author TEXT NOT NULL, dynasty TEXT NOT NULL, quote TEXT NOT NULL, scope TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+    await db.execute('CREATE INDEX IF NOT EXISTS journal_day ON journal(day DESC,id DESC)');
+  }
+  Future<int> saveJournal({int? id,required String day,required String title,required String body,Map<String,Object?>? poem}) async {
+    final parsed=DateTime.tryParse(day);
+    if(parsed==null||parsed.toIso8601String().substring(0,10)!=day||title.length>120||body.length>10000)throw const FormatException('日期或长度无效');
+    if(title.trim().isEmpty&&body.trim().isEmpty&&poem==null)throw const FormatException('日记不能为空');
+    final row=<String,Object?>{'day':day,'title':title.trim(),'body':body,
+      'poem_title':poem?['title']??'','author':poem?['author']??'','dynasty':poem?['dynasty']??'',
+      'quote':poem?['content']??'','scope':poem?['scope']??'','updated_at':DateTime.now().toUtc().toIso8601String()};
+    if(id==null)return db.insert('journal',row);
+    if(await db.update('journal',row,where:'id=?',whereArgs:[id])!=1)throw StateError('日记不存在');
+    return id;
+  }
+  Future<void> deleteJournal(int id)async{await db.delete('journal',where:'id=?',whereArgs:[id]);}
+  Future<List<Map<String,Object?>>> journal({int offset=0})=>db.query('journal',orderBy:'day DESC,id DESC',limit:50,offset:offset);
+  Future<List<Map<String,Object?>>> literaryAuthors()=>db.rawQuery("""
+    SELECT author, COUNT(*) AS n FROM (
+      SELECT s.author,s.title FROM favorites f JOIN source s ON s.id=f.id
+      UNION SELECT author,title FROM excerpt_favorites
+    ) WHERE author<>'' GROUP BY author ORDER BY n DESC,author LIMIT 10
+  """);
+  Future<int> journalCount()async=>Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM journal'))??0;
+  Future<int> favoriteCount()async=>Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM favorites'))??0;
 
   static Future<void> createNotesTable(Database db) async {
     await db.execute('CREATE TABLE IF NOT EXISTS ai_notes(seq INTEGER PRIMARY KEY, cache_key TEXT NOT NULL, payload TEXT NOT NULL, model TEXT NOT NULL, usage TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
