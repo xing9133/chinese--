@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'store.dart';
+import 'poem_editions.dart';
 import 'auto_builder_page.dart';
 import 'corpus_download_page.dart';
 import 'anthology.dart';
@@ -260,7 +261,10 @@ class Detail extends StatefulWidget{
   State<Detail> createState()=>_DetailState();
 }
 class _DetailState extends State<Detail>{
-  bool saved=false,busy=true;
+  bool saved=false,busy=true,showModern=true;
+  PoemEdition? get edition=>PoemEdition.match(field(widget.row,'author'),field(widget.row,'title'),field(widget.row,'content'));
+  String get reading=>edition==null?field(widget.row,'content'):(showModern?edition!.modern:edition!.ancient);
+  Map<String,Object?> get readingRow=>edition==null?widget.row:{...widget.row,'content':reading};
   String get id=>field(widget.row,'id');
   @override
   void initState(){super.initState();refresh();}
@@ -283,21 +287,25 @@ class _DetailState extends State<Detail>{
   Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(field(widget.row,'title')),actions:[
     IconButton(onPressed:busy?null:toggle,icon:Icon(saved?Icons.favorite:Icons.favorite_border)),
     IconButton(onPressed:()async{
-      await Clipboard.setData(ClipboardData(text:'${field(widget.row,'content')}\n——${field(widget.row,'author')}《${field(widget.row,'title')}》'));
+      await Clipboard.setData(ClipboardData(text:'$reading\n——${field(widget.row,'author')}《${field(widget.row,'title')}》'));
       if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制原文与出处')));
     },icon:const Icon(Icons.copy)),
   ]),body:ListView(padding:const EdgeInsets.all(24),children:[
     Text(field(widget.row,'title'),textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),
     Text('${field(widget.row,'dynasty')} · ${field(widget.row,'author')}',textAlign:TextAlign.center),
     const SizedBox(height:30),
-    SelectableText(field(widget.row,'content'),textAlign:TextAlign.center,style:const TextStyle(fontSize:22,height:1.9)),
+    if(edition!=null)...[
+      SegmentedButton<bool>(segments:const [ButtonSegment(value:true,label:Text('通行本')),ButtonSegment(value:false,label:Text('上游异文'))],selected:{showModern},onSelectionChanged:(v)=>setState(()=>showModern=v.single)),
+      const SizedBox(height:12),Text(edition!.note,textAlign:TextAlign.center),
+    ],
+    SelectableText(reading,textAlign:TextAlign.center,style:const TextStyle(fontSize:22,height:1.9)),
     if(field(widget.row,'reason').isNotEmpty)...[
       const SizedBox(height:20),const Text('AI寻诗推荐理由（未人工审核）'),Text(field(widget.row,'reason')),
     ],
     const SizedBox(height:20),
-    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
-    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(store:widget.store,poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
-    RecitationPanel(text:field(widget.row,'content')),
-    NotesPanel(store:widget.store,cacheKey:'poem:v1:$id',poem:{...widget.row,'scope':'full'}),
+    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:{...readingRow,'scope':'full'}))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
+    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(store:widget.store,poem:{...readingRow,'scope':'full'}))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
+    RecitationPanel(text:reading),
+    NotesPanel(store:widget.store,cacheKey:edition==null?'poem:v1:$id':'poem:v1:$id:edition:$showModern',poem:{...readingRow,'scope':'full'}),
   ]));
 }
