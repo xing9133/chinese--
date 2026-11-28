@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'store.dart';
 import 'upstream_corpus.dart';
-import 'poem_editions.dart';
 import 'featured_rerank.dart';
 import 'ai.dart';
 import 'scenes.dart';
@@ -35,6 +34,54 @@ class AutoBuilder {
     final longest=terms.map((w)=>w.runes.length).reduce((a,b)=>a>b?a:b);
     return (35+(longest*7).clamp(0,25).toInt()+((terms.length-1)*8).clamp(0,15).toInt()+(classic?10:0)+(n>=8&&n<=40?8:0)+(RegExp(r'[。！？]$').hasMatch(quote)?7:0)).clamp(0,100).toInt();
   }
+  // Apply the same exclusion policy to legacy rows and imported recommendations.
+  static String workIdentity(String author,String title)=>jsonEncode([author.trim(),title.trim()]);
+  Future<Map<String,Set<String>>> exclusions()async{
+    final result=<String,Set<String>>{};
+    for(final group in sceneGroups){
+      for(final scene in group.scenes){
+        final keys=result.putIfAbsent(scene.name,()=> <String>{});
+        for(final id in scene.ids){
+          final p=classics[id];if(p==null)continue;
+          keys.add('w:'+workIdentity(p.author,p.title));
+          keys.add('q:'+PoetryStore.normalized(p.quote));
+        }
+      }
+    }
+    final hasPreset=(await store.db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='bundled_preset'")).isNotEmpty;
+    if(hasPreset){
+      final rows=await store.db.rawQuery('SELECT b.topic,b.quote,s.author,s.title FROM bundled_preset b JOIN source s ON s.id=b.source_id');
+      for(final r in rows){
+        final keys=result.putIfAbsent(r['topic'] as String,()=> <String>{});
+        keys.add('w:'+workIdentity(r['author'] as String,r['title'] as String));
+        keys.add('q:'+PoetryStore.normalized(r['quote'] as String));
+      }
+    }
+    return result;
+  }
+  Future<int> pruneExisting()async{
+    if(running)return 0;
+    running=true;
+    try{
+      await init();
+      final excluded=await exclusions();
+      return await store.db.transaction((txn)async{
+        final rows=await txn.rawQuery('SELECT a.topic,a.source_id,a.quote,s.author,s.title FROM auto_scenes a JOIN source s ON s.id=a.source_id ORDER BY a.topic,a.score DESC,a.source_id');
+        int removed=0;
+        final seen=<String,Set<String>>{};
+        for(final row in rows){
+          final topic=row['topic'] as String;
+          final keys=seen.putIfAbsent(topic,()=> <String>{...?(excluded[topic])});
+          final w='w:'+workIdentity(row['author'] as String,row['title'] as String);
+          final q='q:'+PoetryStore.normalized(row['quote'] as String);
+          if(keys.contains(w)||keys.contains(q)){
+            removed+=await txn.delete('auto_scenes',where:'topic=? AND source_id=?',whereArgs:[topic,row['source_id']]);
+          }else{keys.add(w);keys.add(q);}
+        }
+        return removed;
+      });
+    }finally{running=false;}
+  }
   Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress,bool useFull=false,ProviderConfig? rerank})async{
     if(running)throw StateError('正在构建');
     if(limit<20||limit>100||threshold<50||threshold>100)throw const FormatException('参数无效');
@@ -46,9 +93,11 @@ class AutoBuilder {
       final all=await rules();
       await initDraft();
       final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
+      final exclusionMap=await exclusions();
+      final exclusionSignature={for(final e in exclusionMap.entries)e.key:e.value.toList()..sort()};
       final hasPreset=(await store.db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='bundled_preset'")).isNotEmpty;
       final presetRows=hasPreset?await store.db.rawQuery('SELECT b.topic,b.source_id,b.quote,s.author,s.title FROM bundled_preset b JOIN source s ON s.id=b.source_id ORDER BY b.topic,b.source_id'):<Map<String,Object?>>[];
-      final signature=jsonEncode([5,limit,threshold,presetRows,rerank==null?null:[FeaturedRerank.version,rerank.base,rerank.model],upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
+      final signature=jsonEncode([6,limit,threshold,exclusionSignature,presetRows,rerank==null?null:[FeaturedRerank.version,rerank.base,rerank.model],upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
       final checkpoint=await store.db.query('auto_checkpoint',where:'id=1');
       var done=0;
       if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature){
@@ -105,7 +154,7 @@ class AutoBuilder {
         for(final row in candidates){
           final author=row['author'] as String;
           final quote=PoetryStore.normalized(row['quote'] as String);
-          final work=PoemEdition.workKey(author,row['title'] as String,row['content'] as String);
+          final work=workIdentity(author,row['title'] as String);
           if((authors[author]??0)>=(limit~/5)||seen.contains(quote)||works.contains(work)||!seenIds.add(row['source_id'] as String))continue;
           seen.add(quote);works.add(work);authors[author]=(authors[author]??0)+1;
           selected.add(row);
@@ -154,16 +203,23 @@ class AutoBuilder {
       final raw=obj['records'] as List;
       if(raw.isEmpty||raw.length>15000)throw const FormatException('数量无效');
       final topics=await rules();
+      final excluded=await exclusions();
+      final importedKeys=<String,Set<String>>{};
       final rows=<Map<String,Object?>>[];
       final seen=<String>{};
       for(final item in raw){
         if(item is! Map)throw const FormatException('记录无效');
         final t=item['topic'],id=item['source_id'],q=item['quote'],s=item['score'];
         if(t is! String||!topics.containsKey(t)||id is! String||q is! String||s is! int||s<50||s>100||PoetryStore.normalized(q).runes.length<4||q.length>500)throw const FormatException('字段无效');
-        final source=await store.db.query('source',columns:['content'],where:'id=?',whereArgs:[id],limit:1);
+        final source=await store.db.query('source',columns:['content','author','title'],where:'id=?',whereArgs:[id],limit:1);
         if(source.isEmpty||!(source.single['content'] as String).contains(q))throw const FormatException('缺少匹配原文，请先导入原文JSONL');
-        if(seen.add(jsonEncode([t,id])))rows.add({'topic':t,'source_id':id,'quote':q,'score':s});
+        final keys=importedKeys.putIfAbsent(t,()=> <String>{...?(excluded[t])});
+        final w='w:'+workIdentity(source.single['author'] as String,source.single['title'] as String);
+        final quoteKey='q:'+PoetryStore.normalized(q);
+        if(keys.contains(w)||keys.contains(quoteKey))continue;
+        if(seen.add(jsonEncode([t,id]))){keys.add(w);keys.add(quoteKey);rows.add({'topic':t,'source_id':id,'quote':q,'score':s});}
       }
+      if(rows.isEmpty)throw StateError('导入内容均已收录，保留旧推荐');
       await replace(rows);return rows.length;
     }finally{running=false;}
   }
