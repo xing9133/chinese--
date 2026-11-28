@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'seed_poems.dart';
+import 'upstream_corpus.dart';
 
 class PoetryStore {
   PoetryStore(this.db);
@@ -102,9 +103,35 @@ class PoetryStore {
     if(needle.runes.length<4||needle.runes.length>200||author.isEmpty)return null;
     final rows=await db.query('source',where:title==null?'author=?':'author=? AND title=?',whereArgs:title==null?[author]:[author,title]);
     final matches=rows.where((r)=>normalized(r['content'] as String).contains(needle)).take(2).toList();
-    return matches.length==1?matches.first:null;
+    if(matches.length==1)return matches.first;
+    if(matches.length>1)return null;
+    final upstream=await UpstreamCorpus.open();
+    if(upstream==null)return null;
+    try{
+      final match=await UpstreamCorpus.findExcerpt(upstream,author,needle,title:title);
+      if(match!=null)await rememberPoem(match);
+      return match;
+    }finally{await upstream.close();}
   }
 
+  // Keep only snapshots actually used by personal features or recommendations.
+  Future<void> rememberPoem(Map<String,Object?> row) async {
+    final fields=<String,Object?>{for(final k in ['id','title','author','dynasty','content'])k:row[k]};
+    if(fields.values.any((v)=>v is! String))throw const FormatException('原文字段无效');
+    await db.insert('source',fields,conflictAlgorithm:ConflictAlgorithm.ignore);
+  }
+  Future<int?> upstreamCount()async{
+    final upstream=await UpstreamCorpus.open();
+    if(upstream==null)return null;
+    try{return Sqflite.firstIntValue(await upstream.rawQuery('SELECT COUNT(*) FROM poems_zh_hans'));}
+    finally{await upstream.close();}
+  }
+  Future<List<Map<String,Object?>>> browseUpstream({String query='',bool traditional=false,int offset=0,int limit=50})async{
+    final upstream=await UpstreamCorpus.open();
+    if(upstream==null)return browse(query:query,offset:offset,limit:limit);
+    try{return await UpstreamCorpus.browse(upstream,query:query,traditional:traditional,offset:offset,limit:limit);}
+    finally{await upstream.close();}
+  }
   Future<int> count() async => Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM source')) ?? 0;
 
   Future<int> importJsonl(String path) async {
