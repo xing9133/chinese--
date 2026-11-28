@@ -21,12 +21,14 @@ def init(db):
     db.execute("CREATE INDEX IF NOT EXISTS appreciation_poem ON appreciation_cache(poem_id,seq DESC)")
     db.execute("""CREATE TABLE IF NOT EXISTS appreciation_inflight(
         poem_id TEXT PRIMARY KEY REFERENCES source(id), started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS appreciation_invalidation(
+        poem_id TEXT PRIMARY KEY REFERENCES source(id), through_seq INTEGER NOT NULL)""")
     db.commit()
 
 def cached(db,ident):
     init(db)
     base=db.execute("SELECT payload,model,prompt_version,review_status FROM enrichment WHERE id=?",(ident,)).fetchone()
-    deep=db.execute("SELECT payload,model,prompt_version,usage,created_at FROM appreciation_cache WHERE poem_id=? ORDER BY seq DESC LIMIT 1",(ident,)).fetchone()
+    deep=db.execute("SELECT payload,model,prompt_version,usage,created_at FROM appreciation_cache WHERE poem_id=? AND seq>COALESCE((SELECT through_seq FROM appreciation_invalidation WHERE poem_id=?),0) ORDER BY seq DESC LIMIT 1",(ident,ident)).fetchone()
     return {"basic":dict(payload=json.loads(base[0]),model=base[1],version=base[2],review_status=base[3]) if base and base[3]!="rejected" else None,
         "deep":dict(payload=json.loads(deep[0]),model=deep[1],version=deep[2],usage=json.loads(deep[3]) if deep[3] else None,created_at=deep[4],review_status="unreviewed") if deep and base and base[3]!="rejected" else None,
         "rejected":bool(base and base[3]=="rejected")}
