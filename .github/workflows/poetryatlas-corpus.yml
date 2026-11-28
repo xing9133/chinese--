@@ -1,0 +1,56 @@
+name: PoetryAtlas Corpus Export
+on:
+  workflow_dispatch:
+    inputs:
+      max_files:
+        description: 'Maximum corpus files (0 = all supported Tang/Song files)'
+        required: true
+        default: '0'
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test corpus builder
+        run: python -m unittest poetryatlas.test_corpus -v
+      - name: Import pinned source submodule
+        env:
+          MAX_FILES: ${{ inputs.max_files }}
+        run: |
+          mkdir -p output
+          python -m poetryatlas.corpus --db output/corpus.db import poetry-data --max-files "$MAX_FILES" --revision "$(git -C poetry-data rev-parse HEAD)"
+          python -m poetryatlas.corpus --db output/corpus.db export output/poetryatlas-corpus.jsonl
+          cp poetry-data/LICENSE output/UPSTREAM_LICENSE.txt
+          git -C poetry-data rev-parse HEAD > output/UPSTREAM_REVISION.txt
+          python - <<'PY'
+          import hashlib,json,sqlite3
+          from pathlib import Path
+          p=Path('output/poetryatlas-corpus.jsonl')
+          h=hashlib.sha256()
+          n=0
+          with p.open('rb') as f:
+              for line in f:
+                  h.update(line); n+=1
+          with sqlite3.connect('output/corpus.db') as db:
+              assert n==db.execute('SELECT COUNT(*) FROM source').fetchone()[0] and n>0
+              by_dynasty=dict(db.execute('SELECT dynasty,COUNT(*) FROM source GROUP BY dynasty'))
+          Path('output/manifest.json').write_text(json.dumps(dict(records=n,bytes=p.stat().st_size,sha256=h.hexdigest(),by_dynasty=by_dynasty),ensure_ascii=False,indent=2),encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoetryAtlas-Tang-Song-corpus
+          path: |
+            output/poetryatlas-corpus.jsonl
+            output/manifest.json
+            output/UPSTREAM_LICENSE.txt
+            output/UPSTREAM_REVISION.txt
+          if-no-files-found: error
+          retention-days: 14
