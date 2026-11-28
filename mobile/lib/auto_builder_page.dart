@@ -12,15 +12,17 @@ class AutoBuilderPage extends StatefulWidget{
 class _AutoBuilderPageState extends State<AutoBuilderPage>{
   late final engine=AutoBuilder(widget.store);
   int limit=40,threshold=65,done=0,total=150,found=0,corpus=0;
-  bool busy=false,building=false;
+  bool busy=false,building=false,useFull=false;
+  int? fullCount;
   String status='';
   @override void initState(){super.initState();refresh();}
   Future<void> refresh()async{
     try{
       await engine.init();
       final n=await widget.store.count();
+      final full=await widget.store.upstreamCount();
       final count=(await widget.store.db.rawQuery('SELECT COUNT(*) AS n FROM auto_scenes')).single['n'] as int;
-      if(mounted)setState((){corpus=n;found=count;});
+      if(mounted)setState((){corpus=n;found=count;if(fullCount==null&&full!=null)useFull=true;fullCount=full;});
     }catch(_){if(mounted)setState(()=>status='读取统计失败');}
   }
   Future<void> run(bool importing)async{
@@ -35,7 +37,7 @@ class _AutoBuilderPageState extends State<AutoBuilderPage>{
         final n=await engine.importFile(path);
         if(mounted)setState(()=>status='导入完成：$n 条自动推荐关联');
       }else{
-        final n=await engine.build(limit:limit,threshold:threshold,progress:(d,t,n){if(mounted)setState((){done=d;total=t;status='正在筛选，已找到 $n 条关联';});});
+        final n=await engine.build(limit:limit,threshold:threshold,useFull:useFull,progress:(d,t,n){if(mounted)setState((){done=d;total=t;status='正在筛选，已找到 $n 条关联';});});
         if(mounted)setState(()=>status='构建完成：$n 条自动推荐关联');
       }
     }on BuildCancelled{if(mounted)setState(()=>status='已取消，旧结果保留');}
@@ -43,7 +45,9 @@ class _AutoBuilderPageState extends State<AutoBuilderPage>{
     finally{if(mounted){await refresh();if(mounted)setState((){busy=false;building=false;});}}
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(appBar:AppBar(title:const Text('一键精选构建')),body:ListView(padding:const EdgeInsets.all(20),children:[
-    Text('本地原文 $corpus 条 · 已保存自动推荐 $found 条'),
+    Text('个人原文 $corpus 条 · 已保存自动推荐 $found 条'),
+    if(fullCount!=null)SwitchListTile(title:const Text('使用完整上游诗库'),subtitle:Text('$fullCount 条简体原文，直接只读扫描'),value:useFull,onChanged:busy?null:(v)=>setState(()=>useFull=v)),
+    if(fullCount==null)const Text('完整诗库尚未安装；当前使用内置及个人库。请到我的→诗词资源管理下载。'),
     const Text('免费离线关键词评分，不调用AI；自动推荐与人工精选分开。诗库较小或匹配不足时不强行补齐。构建时请保持APP前台。'),
     const SizedBox(height:16),
     const Text('每主题最多保留'),
