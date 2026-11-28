@@ -1,4 +1,4 @@
-# PoetryAtlas Android v0.2.0 — development preview
+# PoetryAtlas Android v0.3.0 — development preview
 
 Flutter 3.32.8 / JDK 17. Original Go backend and Python tools remain intact.
 
@@ -24,7 +24,7 @@ python -m poetryatlas.export_mobile --db poetryatlas.db poetry-source.jsonl
 Copy poetry-source.jsonl to the phone, open 诗境 → 我的 → 导入诗词 JSONL and choose the file. Source-only export contains ID/title/author/dynasty/content; no keys, personal journal, favorites or AI notes. Mobile import uses one transaction, reads lines incrementally and ignores already-known IDs. The file must originate from a trusted corpus; field validation does not establish literary authenticity. The complete corpus starts empty until imported. The separate curated scene catalog is available before import and is not counted as corpus records. Full corpus data acquisition and large-device import performance still need validation.
 
 ## Current scope
-Home, persisted daily poem, original-text exact substring lookup, paging, poem details, clipboard and favorites. Data persists in app-local SQLite. This is not a BGE-M3 semantic search client. Custom HTTPS provider settings and explicit AI global seeking are implemented in source. On-demand notes, journal UI, image search and PNG export are not yet implemented. CI scaffold disables Android backup and cleartext traffic. Scene browsing and local search require no network or API fee. AI seeking is opt-in and may incur a charge. No release APK or device test is claimed.
+Home, persisted daily poem, original-text exact substring lookup, paging, poem details, clipboard and favorites. Data persists in app-local SQLite. This is not a BGE-M3 semantic search client. Custom HTTPS provider settings and explicit AI global seeking are implemented in source. On-demand poem and excerpt notes are implemented in source; journal UI, image search and PNG export are not yet implemented. CI scaffold disables Android backup and cleartext traffic. Scene browsing and local search require no network or API fee. AI seeking is opt-in and may incur a charge. No release APK or device test is claimed.
 
 ## 人生百境（100种预设场景）
 
@@ -37,3 +37,7 @@ Home, persisted daily poem, original-text exact substring lookup, paging, poem d
 本地 Android scaffold 若自行创建，须与CI保持一致：主 manifest 添加 INTERNET 权限、application 设置 allowBackup=false 与 usesCleartextTraffic=false，build.gradle.kts 设置 minSdk=23（Flutter默认若更高则不降低）。不将API密钥提交到GitHub。
 
 数据静态检查：100个场景名称无重复、全部存在摘句、190条关联无缺失ID。Dart测试已编写但尚未运行；未进行真实模型调用或真机验收。
+
+## V0.3: 按需赏析与名句收藏
+
+人生百境 → 详情 · 收藏 · 赏析，可在尚未导入全量库时收藏内置摘句、复制出处及主动生成摘句赏析。全诗详情也支持按需生成；两个作用域分开标记与缓存，绝不将摘句当作全诗。收藏 → 我的名句收藏可离线浏览并移除收藏。赏析缓存以原诗ID或摘句内容和版本为键，保存在设备 SQLite；打开页面只读缓存，无请求。主动生成或刷新时确认服务商及潜在费用，每次最多一次请求、最多2500输出Token。失败不覆盖已有缓存，同一进程同一缓存键防止并行生成，主动刷新追加版本。仅发送作品元数据和原文，不发送私人笔记或收藏历史。AI分析未经人工审核。缓存随设备数据清除或卸载可能丢失，当前不支持同步、历史版本选择或增强索引联动。SQLite 版本2→3添加赏析表和独立名句收藏表，保留原始诗词及旧收藏。新增 notes_test.dart 两项结构化校验测试，尚未实际执行 Flutter 测试或编译APK。
