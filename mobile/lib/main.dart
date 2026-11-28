@@ -94,6 +94,12 @@ class Today extends StatelessWidget {
   final PoetryStore store;
   final VoidCallback onBrowse,onImport;
   final bool importing;
+  void openPoem(BuildContext context, Map<String,Object?> row) {
+    Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row)));
+  }
+  void openSearch(BuildContext context,[String query='']) {
+    Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FreeSeek(store:store,initialQuery:query,openPoem:(row)=>openPoem(context,row))));
+  }
   @override
   Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[
     Text('一念一诗，一景一意',style:Theme.of(context).textTheme.headlineSmall),
@@ -105,11 +111,11 @@ class Today extends StatelessWidget {
       trailing:const Icon(Icons.chevron_right),
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneBrowser(
         store:store,
-        openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row))),
-        openSearch:(query)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FreeSeek(store:store,initialQuery:query,openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row)))))),
+        openPoem:(row)=>openPoem(context,row),
+        openSearch:(query)=>openSearch(context,query),
       ))))),
     const SizedBox(height:20),
-    FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FreeSeek(store:store,openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row)))))),icon:const Icon(Icons.auto_awesome),label:const Text('自由寻诗 · AI')),
+    FilledButton.icon(onPressed:()=>openSearch(context),icon:const Icon(Icons.auto_awesome),label:const Text('自由寻诗 · AI')),
     const SizedBox(height:20),
     const Text('每日诗词'),
     FutureBuilder<Map<String,Object?>?>(future:store.daily(),builder:(context,snapshot){
