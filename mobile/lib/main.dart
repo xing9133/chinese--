@@ -7,6 +7,7 @@ import 'ai_pages.dart';
 import 'notes_panel.dart';
 import 'excerpt_page.dart';
 import 'journal_page.dart';
+import 'card_page.dart';
 import 'profile_page.dart';
 
 Future<void> main() async {
@@ -236,6 +237,7 @@ class _DetailState extends State<Detail>{
     ],
     const SizedBox(height:20),
     OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
+    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(poem:{...widget.row,'scope':'full'}))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
     NotesPanel(store:widget.store,cacheKey:'poem:v1:$id',poem:{...widget.row,'scope':'full'}),
   ]));
 }
