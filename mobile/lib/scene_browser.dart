@@ -1,0 +1,80 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'scenes.dart';
+import 'store.dart';
+
+class SceneBrowser extends StatefulWidget {
+  const SceneBrowser({super.key,required this.store,required this.openPoem,required this.openSearch});
+  final PoetryStore store;
+  final void Function(Map<String,Object?>) openPoem;
+  final void Function(String) openSearch;
+  @override
+  State<SceneBrowser> createState()=>_SceneBrowserState();
+}
+class _SceneBrowserState extends State<SceneBrowser>{
+  String filter='';
+  int? groupIndex;
+  @override
+  Widget build(BuildContext context){
+    final groups=groupIndex==null?sceneGroups:[sceneGroups[groupIndex!]];
+    final shown=groups.map((g)=>SceneGroup(g.name,g.scenes.where((s)=>filter.isEmpty||g.name.contains(filter)||s.name.contains(filter)||s.ids.any((id){
+      final p=classics[id]!;
+      return p.quote.contains(filter)||p.author.contains(filter)||p.title.contains(filter);
+    })).toList())).where((g)=>g.scenes.isNotEmpty).toList();
+    return Scaffold(appBar:AppBar(title:const Text('人生百境')),body:ListView(padding:const EdgeInsets.all(16),children:[
+      Text('以诗观人生',style:Theme.of(context).textTheme.headlineSmall),
+      const Text('10类 · 100种生活情境 · 内置经典摘句，无需联网'),
+      const SizedBox(height:12),
+      TextField(onChanged:(s)=>setState(()=>filter=s.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'搜索心境、诗人或名句')),
+      const SizedBox(height:12),
+      Wrap(spacing:8,runSpacing:4,children:[
+        ChoiceChip(label:const Text('全部'),selected:groupIndex==null,onSelected:(_)=>setState(()=>groupIndex=null)),
+        for(var i=0;i<sceneGroups.length;i++)
+          ChoiceChip(label:Text(sceneGroups[i].name),selected:groupIndex==i,onSelected:(_)=>setState(()=>groupIndex=i)),
+      ]),
+      for(final group in shown)...[
+        Padding(padding:const EdgeInsets.only(top:20,bottom:8),child:Text(group.name,style:Theme.of(context).textTheme.titleLarge)),
+        for(final scene in group.scenes)
+          Card(child:ListTile(title:Text(scene.name),subtitle:Text(classics[scene.ids.first]!.quote,maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneDetail(scene:scene,store:widget.store,openPoem:widget.openPoem,openSearch:widget.openSearch))))),
+      ],
+      if(shown.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('未找到预设主题，可使用自由寻诗。')),
+      OutlinedButton.icon(onPressed:()=>widget.openSearch(filter),icon:const Icon(Icons.search),label:const Text('更多情境 · 自由寻诗')),
+    ]));
+  }
+}
+class SceneDetail extends StatelessWidget{
+  const SceneDetail({super.key,required this.scene,required this.store,required this.openPoem,required this.openSearch});
+  final Scene scene;
+  final PoetryStore store;
+  final void Function(Map<String,Object?>) openPoem;
+  final void Function(String) openSearch;
+  @override
+  Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(scene.name)),body:ListView(padding:const EdgeInsets.all(20),children:[
+    const Text('经典摘句 · 编辑精选',style:TextStyle(fontSize:15)),
+    const Text('主题关联为现代阅读视角，不代表诗人的原始创作意图。'),
+    for(final id in scene.ids)
+      Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        SelectableText(classics[id]!.quote,textAlign:TextAlign.center,style:const TextStyle(fontSize:23,height:1.8)),
+        const SizedBox(height:12),
+        Text('${classics[id]!.dynasty} · ${classics[id]!.author}《${classics[id]!.title}》',textAlign:TextAlign.center),
+        Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+          TextButton.icon(onPressed:()async{
+            final p=classics[id]!;
+            await Clipboard.setData(ClipboardData(text:'${p.quote}\n——${p.author}《${p.title}》'));
+            if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制诗句及出处')));
+          },icon:const Icon(Icons.copy),label:const Text('复制')),
+          TextButton.icon(onPressed:()async{
+            final p=classics[id]!;
+            try{
+              final row=await store.findExcerpt(p.author,p.quote);
+              if(!context.mounted)return;
+              if(row!=null){openPoem(row);}
+              else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('本地全诗库尚无唯一匹配，请先导入诗词库。')));}
+            }catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('读取诗词库失败')));}
+          },icon:const Icon(Icons.menu_book),label:const Text('阅读全诗')),
+        ]),
+      ]))),
+    const SizedBox(height:12),
+    FilledButton.icon(onPressed:()=>openSearch(scene.name),icon:const Icon(Icons.auto_awesome),label:const Text('围绕此心境继续寻诗')),
+  ]));
+}
