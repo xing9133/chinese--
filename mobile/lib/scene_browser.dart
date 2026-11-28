@@ -24,7 +24,7 @@ class _SceneBrowserState extends State<SceneBrowser>{
     })).toList())).where((g)=>g.scenes.isNotEmpty).toList();
     return Scaffold(appBar:AppBar(title:const Text('人生百境')),body:ListView(padding:const EdgeInsets.all(16),children:[
       Text('以诗观人生',style:Theme.of(context).textTheme.headlineSmall),
-      const Text('10类 · 100种生活情境 · 内置经典摘句，无需联网'),
+      Text('${sceneGroups.length}类 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.length)}种生活情境 · ${classics.length}条摘句，无需联网'),
       const SizedBox(height:12),
       TextField(onChanged:(s)=>setState(()=>filter=s.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'搜索心境、诗人或名句')),
       const SizedBox(height:12),
@@ -36,7 +36,7 @@ class _SceneBrowserState extends State<SceneBrowser>{
       for(final group in shown)...[
         Padding(padding:const EdgeInsets.only(top:20,bottom:8),child:Text(group.name,style:Theme.of(context).textTheme.titleLarge)),
         for(final scene in group.scenes)
-          Card(child:ListTile(title:Text(scene.name),subtitle:Text(classics[scene.ids.first]!.quote,maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneDetail(scene:scene,store:widget.store,openPoem:widget.openPoem,openSearch:widget.openSearch))))),
+          Card(child:ListTile(title:Text(scene.name),subtitle:Text('${scene.ids.length}条精选 · ${classics[scene.ids.first]!.quote}',maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneDetail(scene:scene,store:widget.store,openPoem:widget.openPoem,openSearch:widget.openSearch))))),
       ],
       if(shown.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('未找到预设主题，可使用自由寻诗。')),
       OutlinedButton.icon(onPressed:()=>widget.openSearch(filter),icon:const Icon(Icons.search),label:const Text('更多情境 · 自由寻诗')),
