@@ -24,6 +24,20 @@ def terms(text):
 def joined(*values):
     return " ".join(x for v in values for x in ([v] if isinstance(v,str) else v or []) if isinstance(x,str))
 
+def index_fields(title,author,content,payload,status):
+    p=json.loads(payload) if payload and status!="rejected" else {}
+    fields=[joined(title,author,content),joined(p.get("translation"),p.get("summary")),joined(p.get("scenes"),p.get("modern_examples")),joined(p.get("emotions")),joined(p.get("themes")),joined(p.get("imagery"))]
+    return tuple(" ".join(terms(x)) for x in fields)
+
+def refresh_one(db,ident):
+    """Update an existing FTS index inside the caller's transaction."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='atlas_fts'").fetchone(): return False
+    row=db.execute("SELECT s.title,s.author,s.content,e.payload,e.review_status FROM source s LEFT JOIN enrichment e ON s.id=e.id WHERE s.id=?",(ident,)).fetchone()
+    if row is None: return False
+    db.execute("DELETE FROM atlas_fts WHERE id=?",(ident,))
+    db.execute("INSERT INTO atlas_fts VALUES(?,?,?,?,?,?,?)",(ident,*index_fields(*row)))
+    return True
+
 def rebuild(db):
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -32,9 +46,7 @@ def rebuild(db):
         rows=db.execute("SELECT s.id,s.title,s.author,s.content,e.payload,e.review_status FROM source s LEFT JOIN enrichment e ON s.id=e.id")
         count=0
         for ident,title,author,content,payload,status in rows:
-            p=json.loads(payload) if payload and status!="rejected" else {}
-            fields=[joined(title,author,content),joined(p.get("translation"),p.get("summary")),joined(p.get("scenes"),p.get("modern_examples")),joined(p.get("emotions")),joined(p.get("themes")),joined(p.get("imagery"))]
-            db.execute("INSERT INTO atlas_fts VALUES(?,?,?,?,?,?,?)",(ident,*(" ".join(terms(x)) for x in fields)))
+            db.execute("INSERT INTO atlas_fts VALUES(?,?,?,?,?,?,?)",(ident,*index_fields(title,author,content,payload,status)))
             count+=1
     return count
 
