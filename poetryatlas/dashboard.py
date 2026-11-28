@@ -15,6 +15,8 @@ from .manual import import_batch
 from .cli import PROMPT
 from .review import records, change
 from .seek import seek
+from .journal import save_entry, delete_entry, entries as journal_entries, profile, recommendations
+from datetime import date
 from .collection import add as collect, edit as edit_collection, remove as remove_collection, entries as collection_entries
 
 def configuration(form):
@@ -99,7 +101,7 @@ def page(builder):
 <form method="post" action="/stop">{csrf}<button {'disabled' if not builder.active() else ''}>停止派发新请求</button></form></section>
 <section><h2>ChatGPT 人工模式</h2><form method="post" action="/export">{csrf}<label>导出首数 <input type="number" name="limit" min="1" max="200" value="30"></label><button>导出待处理批次</button></form>
 <form method="post" action="/import">{csrf}<textarea name="data" placeholder="粘贴模型返回的 JSON" required></textarea><button>导入并校验</button></form></section>
-<section><h2>诗境</h2><a href="/seek">打开本地与AI寻诗</a> · <a href="/collection">我的诗词收藏</a></section>
+<section><h2>诗境</h2><a href="/seek">打开本地与AI寻诗</a> · <a href="/collection">我的诗词收藏</a> · <a href="/journal">诗词日记</a> · <a href="/profile">文学偏好</a></section>
 <section><h2>人工审核</h2><a href="/review">打开待审核诗词</a></section>
 <section><h2>最近请求记录</h2><table><tr><th>ID</th><th>日期</th><th>状态</th><th>请求首数</th><th>有效</th><th>预估费用</th><th>输入Token</th><th>输出Token</th><th>失败原因</th></tr>{tr}</table></section></html>"""
 
@@ -118,7 +120,7 @@ def review_page(builder):
 
 def seek_page(builder,result=None,query=""):
     esc=html.escape
-    parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗境 · 寻诗</title><style>body{max-width:800px;margin:25px auto;padding:16px;font:16px system-ui;color:#263d34} textarea{width:95%;height:100px} article{border-bottom:1px solid #ddd;padding:12px} pre{white-space:pre-wrap} button{padding:8px;margin:5px}</style><h1>诗境 · 智能寻诗</h1><a href="/">返回管理中心</a> · <a href="/collection">我的诗词收藏</a>']
+    parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗境 · 寻诗</title><style>body{max-width:800px;margin:25px auto;padding:16px;font:16px system-ui;color:#263d34} textarea{width:95%;height:100px} article{border-bottom:1px solid #ddd;padding:12px} pre{white-space:pre-wrap} button{padding:8px;margin:5px}</style><h1>诗境 · 智能寻诗</h1><a href="/">返回管理中心</a> · <a href="/collection">我的诗词收藏</a> · <a href="/journal">诗词日记</a> · <a href="/profile">文学偏好</a>']
     parts.append(f'<form method="post" action="/seek"><input type="hidden" name="csrf" value="{esc(builder.token)}"><p><textarea name="query" maxlength="2000" required placeholder="描述此时的场景与心情">{esc(query)}</textarea></p><p><label><input type="checkbox" name="confirm">允许将描述发送至已配置模型接口（单次可能收费，不计入构建预算）</label></p><button name="mode" value="local">本地寻诗</button><button name="mode" value="rerank">AI增强寻诗</button><button name="mode" value="global">AI全局寻诗</button></form>')
     if result is not None:
         parts.append(f'<p>模式：{esc(result["mode"])} · API调用：{"是" if result["api_called"] else "否"}</p>')
@@ -132,6 +134,7 @@ def seek_page(builder,result=None,query=""):
             if row.get("enrichment"):
                 parts.append(f'<p>释义（{esc(row.get("review_status") or "unreviewed")}）：{esc(row["enrichment"].get("translation",""))}</p>')
             parts.append(f'<form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><input type="hidden" name="quote" value="{esc(row.get("quote",""))}"><button name="action" value="add">收藏这首诗</button></form>')
+            parts.append(f'<p><a href="/journal?poem={esc(row["id"])}">为这首诗写日记</a></p>')
             parts.append("</article>")
         if result.get("unverified"): parts.append(f'<p>有 {len(result["unverified"])} 项未通过原文核验，未作为推荐展示。</p>')
         if result.get("usage"): parts.append("<p>接口报告用量："+esc(json.dumps(result["usage"],ensure_ascii=False))+"</p>")
@@ -150,6 +153,45 @@ def collection_page(builder, query="",offset=0):
         parts.append(f'<article><h2>{esc(row["title"])} · {esc(row["author"])}</h2><pre>{esc(row["content"])}</pre><p>{esc(row["quote"])}</p><form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><label>分类 <input name="category" maxlength="60" value="{esc(row["category"])}"></label><p><textarea name="note" maxlength="2000" rows="4" placeholder="自愿记录此刻的感悟">{esc(row["note"])}</textarea></p><button name="action" value="edit">保存笔记</button><button name="action" value="remove">移除收藏</button></form></article>')
     if offset: parts.append('<a href="/collection?'+esc(urlencode({"q":query,"offset":max(0,offset-50)}))+'">上一页</a> ')
     if len(rows)>50: parts.append('<a href="/collection?'+esc(urlencode({"q":query,"offset":offset+50}))+'">下一页</a>')
+    return "".join(parts)
+
+def journal_page(builder, poem_id="", offset=0):
+    esc=html.escape
+    db=connect(builder.path)
+    try:
+        rows=journal_entries(db,31,offset)
+        linked=db.execute("SELECT title,author FROM source WHERE id=?",(poem_id,)).fetchone() if poem_id else None
+        if poem_id and not linked: raise ValueError("unknown poem")
+    finally: db.close()
+    from urllib.parse import urlencode
+    parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗词日记</title><style>body{font:16px system-ui;max-width:780px;margin:24px auto;padding:16px;color:#354d40;background:#f5f1e7}article,section{background:white;padding:18px;margin:14px 0;border-radius:12px}input,textarea{font:inherit;max-width:95%;box-sizing:border-box}textarea{width:100%}button{padding:8px;margin:6px}</style><h1>诗词日记</h1><p><a href="/seek">寻诗</a> · <a href="/collection">收藏</a> · <a href="/profile">文学偏好</a> · <a href="/">管理中心</a></p><p>只有主动保存的日记才会写入本机数据库，不自动上传，不进行心理分析。</p>']
+    def form(row=None):
+        r=row or {}
+        ident=r.get("poem_id") or (poem_id if row is None else "")
+        label=(r.get("poem_title") or "")+" "+(r.get("author") or "") if row else (" · ".join(linked) if linked else "")
+        entry_id=str(r.get("id",""))
+        return f'<form method="post" action="/journal"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="entry_id" value="{esc(entry_id)}"><input type="hidden" name="poem_id" value="{esc(ident)}"><p>{esc(label)}</p><label>日期 <input type="date" name="day" required value="{esc(r.get("day",date.today().isoformat()))}"></label><p><input name="title" maxlength="120" placeholder="给今天一个标题" value="{esc(r.get("title",""))}"></p><p><textarea name="body" maxlength="10000" rows="6" placeholder="记录此刻的心情">{esc(r.get("body",""))}</textarea></p><p><input name="quote" maxlength="300" placeholder="摘句（关联作品后填写）" value="{esc(r.get("quote",""))}"></p><button name="action" value="save">保存日记</button>{'<button name="action" value="delete">删除此篇</button>' if row else ''}</form>'
+    parts.append("<section><h2>新建日记</h2>"+form()+"</section>")
+    for row in rows[:30]: parts.append("<article>"+form(row)+"</article>")
+    if offset: parts.append('<a href="/journal?'+esc(urlencode({"offset":max(0,offset-30)}))+'">上一页</a> ')
+    if len(rows)>30: parts.append('<a href="/journal?'+esc(urlencode({"offset":offset+30}))+'">下一页</a>')
+    return "".join(parts)
+
+def profile_page(builder):
+    esc=html.escape
+    db=connect(builder.path)
+    try: p=profile(db); recs=recommendations(db)
+    finally: db.close()
+    parts=['<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{font:16px system-ui;max-width:780px;margin:24px auto;padding:16px;color:#354d40}article{border-bottom:1px solid #ddd;padding:12px}pre{white-space:pre-wrap}</style><h1>我的文学偏好</h1><a href="/collection">收藏</a> · <a href="/journal">日记</a> · <a href="/seek">寻诗</a><p>仅统计实际收藏，不推断人格或心理状态，不读取日记正文。</p>']
+    parts.append(f'<p>收藏 {p["total"]} 首 · 日记 {p["journal_count"]} 篇</p>')
+    for key,label in (("authors","偏好作者"),("dynasties","朝代"),("categories","自定义分类"),("approved_themes","已审核主题")):
+        parts.append(f'<h2>{label}</h2>')
+        if not p[key]: parts.append("<p>暂无数据</p>")
+        for name,count in p[key]: parts.append(f'<p>{esc(name)} · {count} 首</p>')
+    parts.append("<h2>根据收藏推荐未收藏的作品</h2>")
+    if not recs: parts.append("<p>先收藏一些诗词，或导入更多作品。</p>")
+    for row in recs:
+        parts.append(f'<article><h3>{esc(row["title"])} · {esc(row["author"])}</h3><pre>{esc(row["content"])}</pre><p>{esc(row["reason"])}</p><form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><button name="action" value="add">收藏</button></form></article>')
     return "".join(parts)
 
 def make_handler(builder, port):
@@ -172,6 +214,12 @@ def make_handler(builder, port):
             if not self.valid_host(): return self.reply("Forbidden",403)
             from urllib.parse import urlsplit
             target=urlsplit(self.path)
+            if target.path=="/profile": return self.reply(profile_page(builder))
+            if target.path=="/journal":
+                try:
+                    q=parse_qs(target.query,max_num_fields=5)
+                    return self.reply(journal_page(builder,q.get("poem",[""])[0],int(q.get("offset",["0"])[0])))
+                except (ValueError,OverflowError): return self.reply("Invalid journal filter",400)
             if target.path=="/collection":
                 try:
                     q=parse_qs(target.query,max_num_fields=5)
@@ -207,6 +255,17 @@ def make_handler(builder, port):
                         return self.reply("<p>接口请求失败（可能已计费）："+html.escape(type(exc).__name__)+"</p><a href=\"/seek\">返回</a>",502)
                     finally: db.close()
                     return self.reply(seek_page(builder,result,query))
+                elif self.path=="/journal":
+                    action=form["action"][0]
+                    ident=form.get("entry_id",[""])[0]
+                    db=connect(builder.path)
+                    try:
+                        if action=="save":
+                            save_entry(db,form["day"][0],form.get("title",[""])[0],form.get("body",[""])[0],form.get("poem_id",[""])[0] or None,form.get("quote",[""])[0],int(ident) if ident else None)
+                        elif action=="delete" and ident: delete_entry(db,int(ident))
+                        else: raise ValueError("unknown journal action")
+                    finally: db.close()
+                    self.send_response(303); self.send_header("Location","/journal"); self.end_headers(); return
                 elif self.path=="/collection":
                     action=form["action"][0]; ident=form["id"][0]
                     db=connect(builder.path)
