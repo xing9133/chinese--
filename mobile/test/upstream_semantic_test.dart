@@ -20,6 +20,14 @@ void main(){
     expect(()=>SemanticService.endpoint('http://example.org','明月'),throwsFormatException);
     expect(()=>SemanticService.endpoint('https://example.org','明月',limit:51),throwsFormatException);
   });
+  test('semantic length follows upstream 200 Unicode code point limit',(){
+    expect(SemanticService.endpoint('https://example.org',List.filled(200,'山').join()).queryParameters['q']!.runes.length,200);
+    expect(()=>SemanticService.endpoint('https://example.org',List.filled(201,'山').join()),throwsFormatException);
+    expect(SemanticService.endpoint('https://example.org','  明月  ').queryParameters['q'],'明月');
+    expect(SemanticService.parse('{"data":[]}'),isEmpty);
+    expect(()=>SemanticService.parse('{"data":[{"title":"缺少作者"}]}'),throwsFormatException);
+    expect(const SemanticSearchResult([],3).rejected,3);
+  });
   test('checksum parser accepts exact gzip filename only',(){
     final hash=List.filled(64,'a').join();
     expect(UpstreamCorpus.checksum('$hash  poetry.db.gz\n'),hash);

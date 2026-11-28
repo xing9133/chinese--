@@ -5,15 +5,23 @@ import 'seed_poems.dart';
 import 'store.dart';
 import 'upstream_corpus.dart';
 
-/// Reuses the upstream server's hybrid BGE-M3 retrieval, not an on-device model.
+class SemanticSearchResult {
+  const SemanticSearchResult(this.rows,this.candidateCount);
+  final List<Map<String,Object?>> rows;
+  final int candidateCount;
+  int get rejected=>candidateCount-rows.length;
+}
+
+/// Reuses a compatible upstream hybrid retrieval service, not an on-device model.
+/// A successful response alone does not attest to the remote model identity.
 class SemanticService {
   static const storage=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
   static const defaultBase='https://poetry.palemoky.com';
   static Future<String> load()async=>await storage.read(key:'semantic_server_v1')??defaultBase;
   static Uri endpoint(String base,String query,{int limit=30}){
     final u=Uri.parse(base.trim());
-    if(u.scheme!='https'||u.host.isEmpty||u.userInfo.isNotEmpty||u.hasQuery||u.hasFragment||query.trim().isEmpty||query.length>500||limit<1||limit>50)throw const FormatException('语义接口参数无效');
-    return u.replace(path:u.path.replaceFirst(RegExp(r'/+$'),'')+'/api/v1/poems/semantic',queryParameters:{'q':query,'lang':'zh-Hans','limit':'$limit'});
+    if(u.scheme!='https'||u.host.isEmpty||u.userInfo.isNotEmpty||u.hasQuery||u.hasFragment||query.trim().isEmpty||query.trim().runes.length>200||limit<1||limit>50)throw const FormatException('语义接口参数无效');
+    return u.replace(path:u.path.replaceFirst(RegExp(r'/+$'),'')+'/api/v1/poems/semantic',queryParameters:{'q':query.trim(),'lang':'zh-Hans','limit':'$limit'});
   }
   static Future<void> save(String base)async{
     endpoint(base,'测试');await storage.write(key:'semantic_server_v1',value:base.trim());
@@ -33,9 +41,11 @@ class SemanticService {
       final poem=SeedPoem(dynasty,author,title,body);
       if(seen.add(poem.id))rows.add(poem.row);
     }
+    if(rows.isEmpty&&(obj['data'] as List).isNotEmpty)throw const FormatException('语义接口未返回有效作品');
     return rows;
   }
-  static Future<List<Map<String,Object?>>> search(PoetryStore store,String base,String query,{int limit=30})async{
+  static Future<int> probe(String base)async=>(await _fetch(base,'离别之后思念故乡和亲人',limit:3)).length;
+  static Future<List<Map<String,Object?>>> _fetch(String base,String query,{int limit=30})async{
     final uri=endpoint(base,query,limit:limit);
     final client=HttpClient()..connectionTimeout=const Duration(seconds:15);
     try{
@@ -43,13 +53,20 @@ class SemanticService {
       final response=await req.close().timeout(const Duration(seconds:60));
       if(response.statusCode==503)throw StateError('服务未启用语义检索');
       if(response.statusCode==429)throw StateError('服务限流，请稍后手动重试');
-      if(response.statusCode!=200)throw StateError('语义服务请求失败');
+      if(response.statusCode==502)throw StateError('向量嵌入服务不可用（HTTP 502）');
+      if(response.statusCode==400)throw StateError('服务拒绝查询参数（HTTP 400）');
+      if(response.statusCode==404)throw StateError('服务器没有此语义接口（HTTP 404）');
+      if(response.statusCode!=200)throw StateError('语义服务请求失败（HTTP ${response.statusCode}）');
       final bytes=<int>[];
       await for(final chunk in response.timeout(const Duration(seconds:60))){
         if(bytes.length+chunk.length>8*1024*1024)throw const FormatException('响应过大');
         bytes.addAll(chunk);
       }
-      final candidates=parse(utf8.decode(bytes));
+      return parse(utf8.decode(bytes));
+    }finally{client.close(force:true);}
+  }
+  static Future<SemanticSearchResult> search(PoetryStore store,String base,String query,{int limit=30})async{
+      final candidates=await _fetch(base,query,limit:limit);
       final verified=<Map<String,Object?>>[];
       final db=await UpstreamCorpus.open();
       try{
@@ -68,7 +85,6 @@ class SemanticService {
           if(match!=null)verified.add({...match,'verification':'语义服务候选 · 本地全文指纹核验'});
         }
       }finally{await db?.close();}
-      return verified;
-    }finally{client.close(force:true);}
+      return SemanticSearchResult(verified,candidates.length);
   }
 }

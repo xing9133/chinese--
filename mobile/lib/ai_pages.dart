@@ -95,7 +95,7 @@ class _FreeSeekState extends State<FreeSeek>{
   Future<void> semantic()async{
     if(busy||voiceActive)return;
     final input=query.text.trim();
-    if(input.isEmpty||input.length>500){setState(()=>status='请输入1–500字符的描述');return;}
+    if(input.isEmpty||input.runes.length>200){setState(()=>status='请输入1–200字符的描述（与上游向量服务限制一致）');return;}
     setState(()=>busy=true);
     try{
       final base=await SemanticService.load();
@@ -104,8 +104,13 @@ class _FreeSeekState extends State<FreeSeek>{
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认联网语义寻诗'),content:Text('本次描述将发送至 $host。服务器可能记录请求或限制用量；不会发送收藏和日记。仅显示本地全文核验通过的结果。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认检索'))]));
       if(yes!=true||!mounted)return;
       final result=await SemanticService.search(widget.store,base,input);
-      if(mounted)setState((){rows=result;status='语义检索 · 本地全文核验通过 ${result.length} 条';});
-    }catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'语义检索失败，请检查服务地址、网络及完整诗库。');}
+      if(mounted)setState((){
+        rows=result.rows;
+        status='服务返回有效候选 ${result.candidateCount} 条 · 本地核验 ${rows.length} 条 · 未核验 ${result.rejected} 条';
+        if(result.candidateCount==0)status+='；服务没有返回候选。';
+        else if(rows.isEmpty)status+='；请检查本地完整诗库和版本是否一致。';
+      });
+    }catch(e){if(mounted)setState((){rows=[];status=e is StateError?e.message.toString():'语义检索失败，请检查服务地址、网络及完整诗库。';});}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('自由寻诗'),actions:[IconButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings))]),body:ListView(padding:const EdgeInsets.all(16),children:[
@@ -143,11 +148,25 @@ class _SemanticSettingsState extends State<SemanticSettings>{
     catch(_){if(mounted)setState(()=>status='请输入有效HTTPS服务根地址');}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> probe()async{
+    if(busy)return;
+    setState(()=>busy=true);
+    try{
+      final base=controller.text;
+      final host=SemanticService.endpoint(base,'测试').host;
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('测试语义服务'),content:Text('将固定测试句发送至 $host，不发送私人描述、收藏或日记。服务器可能记录请求。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('开始测试'))]));
+      if(yes!=true||!mounted)return;
+      final n=await SemanticService.probe(base);
+      if(mounted)setState(()=>status=n>0?'语义接口可访问，返回 $n 条有效候选；尚不能证明远端实际使用BGE-M3。':'接口可访问，但未返回候选；不能确认向量检索可用。');
+    }catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'测试失败：请检查HTTPS地址、网络或响应格式');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   @override void dispose(){controller.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('语义服务设置')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Text('兼容 chinese-poetry-api 的语义检索服务。默认上游地址不保证开启语义功能。可配置自行部署的HTTPS服务。'),
     TextField(controller:controller,enabled:!busy,decoration:const InputDecoration(labelText:'HTTPS 服务根地址')),
     FilledButton(onPressed:busy?null:save,child:const Text('保存')),
+    OutlinedButton(onPressed:busy?null:probe,child:const Text('测试语义接口')),
     TextButton(onPressed:busy?null:()=>controller.text=SemanticService.defaultBase,child:const Text('恢复默认地址')),
     Text(status),
   ]));
