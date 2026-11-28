@@ -1,0 +1,159 @@
+"""Local-only builder dashboard. API credentials stay in the process environment."""
+import argparse
+import html
+import json
+import os
+import secrets
+import threading
+from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
+from urllib.parse import parse_qs
+from .storage import connect, pending
+from .runner import ledger, run
+from .manual import import_batch
+from .cli import PROMPT
+
+def configuration(form):
+    def get(k): return form[k][0]
+    a=SimpleNamespace(batch=int(get("batch")), workers=int(get("workers")),
+        max_calls=int(get("calls")), price=Decimal(get("price")), daily=Decimal(get("daily")),
+        chars=12000,max_tokens=int(get("tokens")),timeout=180,interval=1)
+    if not (1<=a.batch<=500 and 1<=a.workers<=20 and 1<=a.max_calls<=100000 and 1<=a.max_tokens<=131072):
+        raise ValueError("Invalid numeric limits")
+    if not all(v.is_finite() and v>=0 for v in (a.price,a.daily)):
+        raise ValueError("Invalid budget")
+    a.base=os.environ["POETRY_API_BASE"]
+    a.model=os.environ["POETRY_API_MODEL"]
+    a.key=os.environ["POETRY_API_KEY"]
+    return a
+
+class Builder:
+    def __init__(self, path):
+        self.path=path
+        self.lock=threading.Lock()
+        self.stop=threading.Event()
+        self.worker=None
+        self.message="就绪"
+        self.token=secrets.token_urlsafe(32)
+        db=connect(path); ledger(db); db.close()
+    def active(self):
+        return self.worker is not None and self.worker.is_alive()
+    def start(self,a):
+        with self.lock:
+            if self.active(): raise ValueError("已有任务运行")
+            self.stop.clear()
+            self.message="运行中"
+            def work():
+                db=None
+                try:
+                    db=connect(self.path)
+                    requests,saved=run(db,a,stop=self.stop)
+                    self.message=f"任务结束：{requests} 次请求，{saved} 条有效结果"
+                except Exception as exc:
+                    self.message="任务异常："+type(exc).__name__
+                finally:
+                    if db is not None: db.close()
+            self.worker=threading.Thread(target=work)
+            self.worker.start()
+    def snapshot(self):
+        db=connect(self.path)
+        try:
+            n=db.execute("SELECT COUNT(*) FROM source").fetchone()[0]
+            m=db.execute("SELECT COUNT(*) FROM enrichment").fetchone()[0]
+            costs=list(db.execute("SELECT cost FROM request_ledger"))
+            today=list(db.execute("SELECT cost FROM request_ledger WHERE day=date('now')"))
+            rows=db.execute("SELECT id,day,status,poems,saved,cost FROM request_ledger ORDER BY id DESC LIMIT 20").fetchall()
+            return n,m,sum((Decimal(x[0]) for x in costs),Decimal(0)),sum((Decimal(x[0]) for x in today),Decimal(0)),rows
+        finally: db.close()
+
+def page(builder):
+    n,m,total,today,rows=builder.snapshot()
+    esc=html.escape
+    csrf='<input type="hidden" name="csrf" value="'+esc(builder.token)+'">'
+    tr="".join("<tr>"+"".join("<td>"+esc(str(c))+"</td>" for c in r)+"</tr>" for r in rows)
+    return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗境 Builder</title>
+<style>body{{font:16px system-ui,sans-serif;max-width:850px;margin:30px auto;padding:0 16px;background:#f5f4ef;color:#263d34}}section{{background:white;border:1px solid #ddd;border-radius:12px;padding:18px;margin:16px 0}}label{{display:inline-block;margin:8px}}input,textarea,button{{font:inherit;padding:8px}}input{{width:100px}}input[type=checkbox]{{width:auto}}button{{cursor:pointer}}textarea{{width:95%;height:120px}}table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:6px;border-bottom:1px solid #ddd}}progress{{width:100%}}</style>
+<h1>诗境 · PoetryAtlas Builder</h1><p>本地数据库管理 · API 密钥仅通过环境变量读取</p>
+<section><h2>构建进度</h2><p>已导入 {n:,} 首 · 已增强 {m:,} 首 · 待处理 {n-m:,} 首</p><progress max="{max(n,1)}" value="{m}"></progress><p>今日预估费用（UTC）：¥{today} · 累计预估：¥{total}</p><p>{esc(builder.message)} · {'运行中' if builder.active() else '空闲'}</p><a href="/">刷新状态</a></section>
+<section><h2>API 批量生成</h2><p>模型：{esc(os.environ.get('POETRY_API_MODEL','未设置'))}。请先确认服务商按次价格及输出限制。</p>
+<form method="post" action="/start">{csrf}
+<label>每批首数 <input type="number" name="batch" min="1" max="500" value="50" required></label>
+<label>并发 <input type="number" name="workers" min="1" max="20" value="2" required></label>
+<label>最大调用次数 <input type="number" name="calls" min="1" value="10" required></label>
+<label>单次价格 <input type="number" name="price" step="any" min="0" value="0.05" required></label>
+<label>每日预算 <input type="number" name="daily" step="any" min="0" value="2" required></label>
+<label>最大输出 Token <input type="number" name="tokens" min="1" value="8192" required></label>
+<p><label><input type="checkbox" name="confirm" required>确认启动真实 API 请求，可能产生费用</label></p><button {'disabled' if builder.active() else ''}>开始 / 恢复</button></form>
+<form method="post" action="/stop">{csrf}<button {'disabled' if not builder.active() else ''}>停止派发新请求</button></form></section>
+<section><h2>ChatGPT 人工模式</h2><form method="post" action="/export">{csrf}<label>导出首数 <input type="number" name="limit" min="1" max="200" value="30"></label><button>导出待处理批次</button></form>
+<form method="post" action="/import">{csrf}<textarea name="data" placeholder="粘贴模型返回的 JSON" required></textarea><button>导入并校验</button></form></section>
+<section><h2>最近请求记录</h2><table><tr><th>ID</th><th>日期</th><th>状态</th><th>请求首数</th><th>有效</th><th>预估费用</th></tr>{tr}</table></section></html>"""
+
+def make_handler(builder, port):
+    class Handler(BaseHTTPRequestHandler):
+        def valid_host(self):
+            return self.headers.get("Host") in (f"127.0.0.1:{port}",f"localhost:{port}")
+        def reply(self,body,status=200,kind="text/html; charset=utf-8",download=False):
+            data=body.encode("utf-8")
+            self.send_response(status); self.send_header("Content-Type",kind)
+            self.send_header("Content-Length",str(len(data)))
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+            if download: self.send_header("Content-Disposition",'attachment; filename="poetryatlas-batch.txt"')
+            self.end_headers(); self.wfile.write(data)
+        def do_GET(self):
+            if not self.valid_host(): return self.reply("Forbidden",403)
+            if self.path!="/": return self.reply("Not found",404)
+            self.reply(page(builder))
+        def do_POST(self):
+            if not self.valid_host(): return self.reply("Forbidden",403)
+            origin=self.headers.get("Origin")
+            if origin and origin!="http://"+self.headers["Host"]: return self.reply("Forbidden",403)
+            try:
+                length=int(self.headers.get("Content-Length","0"))
+                if not 0<length<=8*1024*1024: return self.reply("Invalid request size",413)
+                form=parse_qs(self.rfile.read(length).decode("utf-8"),max_num_fields=20)
+                if not secrets.compare_digest(form.get("csrf",[""])[0],builder.token):
+                    return self.reply("Forbidden",403)
+                if self.path=="/start":
+                    if form.get("confirm")!=["on"]: raise ValueError("需要确认费用")
+                    builder.start(configuration(form))
+                elif self.path=="/stop":
+                    builder.stop.set()
+                elif self.path in ("/export","/import"):
+                    with builder.lock:
+                        if builder.active(): raise ValueError("请先停止 API 任务")
+                        db=connect(builder.path)
+                        try:
+                            if self.path=="/export":
+                                limit=int(form["limit"][0])
+                                if not 1<=limit<=200: raise ValueError("批次数量无效")
+                                return self.reply(PROMPT+"\n\n"+json.dumps(pending(db,limit),ensure_ascii=False,indent=2),kind="text/plain; charset=utf-8",download=True)
+                            saved,rejected=import_batch(db,json.loads(form["data"][0]),"chatgpt-manual")
+                            builder.message=f"人工导入：新增 {saved} 条，拒绝 {len(rejected)} 条"
+                        finally: db.close()
+                else: return self.reply("Not found",404)
+                self.send_response(303); self.send_header("Location","/"); self.end_headers()
+            except (ValueError,KeyError,ArithmeticError,TypeError) as exc:
+                self.reply("<p>请求无效："+html.escape(type(exc).__name__)+"</p><a href='/'>返回</a>",400)
+    return Handler
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--db",default="poetryatlas.db")
+    p.add_argument("--port",type=int,default=8765)
+    a=p.parse_args()
+    if not 1<=a.port<=65535: p.error("Invalid port")
+    builder=Builder(a.db)
+    server=ThreadingHTTPServer(("127.0.0.1",a.port),make_handler(builder,a.port))
+    print(f"http://127.0.0.1:{a.port}",flush=True)
+    try: server.serve_forever()
+    except KeyboardInterrupt: pass
+    finally:
+        builder.stop.set()
+        if builder.worker: builder.worker.join()
+        server.server_close()
+
+if __name__=="__main__": main()
