@@ -3,7 +3,8 @@ import 'ai.dart';
 import 'store.dart';
 
 class ProviderSettings extends StatefulWidget{
-  const ProviderSettings({super.key});
+  const ProviderSettings({super.key,this.vision=false});
+  final bool vision;
   @override State<ProviderSettings> createState()=>_ProviderSettingsState();
 }
 class _ProviderSettingsState extends State<ProviderSettings>{
@@ -12,7 +13,7 @@ class _ProviderSettingsState extends State<ProviderSettings>{
   @override void initState(){super.initState();load();}
   Future<void> load()async{
     try{
-      final c=await ProviderConfig.load();
+      final c=await ProviderConfig.load(vision:widget.vision);
       if(mounted&&c!=null){base.text=c.base;model.text=c.model;keyText.text=c.key;}
     }catch(_){if(mounted)show('无法读取接口配置');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -21,27 +22,27 @@ class _ProviderSettingsState extends State<ProviderSettings>{
   Future<void> save()async{
     setState(()=>busy=true);
     try{
-      await ProviderConfig(base.text,model.text,keyText.text).save();
+      await ProviderConfig(base.text,model.text,keyText.text).save(vision:widget.vision);
       if(mounted)show('已保存，未发送网络请求');
     }catch(_){if(mounted)show('保存失败：检查 HTTPS 地址、模型和密钥');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> clear()async{
     setState(()=>busy=true);
-    try{await ProviderConfig.clear();if(mounted){base.clear();model.clear();keyText.clear();show('已清除接口配置');}}
+    try{await ProviderConfig.clear(vision:widget.vision);if(mounted){base.clear();model.clear();keyText.clear();show('已清除接口配置');}}
     catch(_){if(mounted)show('清除失败');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override void dispose(){base.dispose();model.dispose();keyText.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('AI接口设置')),body:ListView(padding:const EdgeInsets.all(20),children:[
-    const Text('支持 DeepSeek 及 OpenAI 兼容文本接口。配置保存在设备安全存储，不内置服务商密钥。'),
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.vision?'图片模型设置':'AI接口设置')),body:ListView(padding:const EdgeInsets.all(20),children:[
+    Text(widget.vision?'请配置支持 image_url 图文输入的 OpenAI 兼容多模态模型。与文本接口独立保存。':'支持 DeepSeek 及 OpenAI 兼容文本接口。配置保存在设备安全存储，不内置服务商密钥。'),
     TextField(controller:base,enabled:!busy,decoration:const InputDecoration(labelText:'HTTPS Base URL',hintText:'https://api.example.com/v1'),keyboardType:TextInputType.url),
     TextField(controller:model,enabled:!busy,decoration:const InputDecoration(labelText:'Model')),
     TextField(controller:keyText,enabled:!busy,obscureText:hidden,autocorrect:false,enableSuggestions:false,decoration:InputDecoration(labelText:'API Key',suffixIcon:IconButton(onPressed:()=>setState(()=>hidden=!hidden),icon:Icon(hidden?Icons.visibility_off:Icons.visibility)))),
     const SizedBox(height:20),
     FilledButton(onPressed:busy?null:save,child:const Text('保存接口')),
     OutlinedButton(onPressed:busy?null:clear,child:const Text('清除配置')),
-    const Text('仅在主动确认 AI 寻诗时发送描述；可能产生费用。请勿输入敏感个人信息。'),
+    const Text('仅在主动确认 AI 寻诗时发送输入；可能产生费用。请勿输入敏感个人信息。'),
   ]));
 }
 
