@@ -7,8 +7,8 @@ import 'package:poetry_atlas/backup.dart';
 
 void main(){
   test('bundled complete works have stable unique IDs and match curated excerpts',(){
-    expect(seedPoems.length,136);
-    expect(seedPoems.map((p)=>p.id).toSet().length,136);
+    expect(seedPoems.length,166);
+    expect(seedPoems.map((p)=>p.id).toSet().length,166);
     final covered=classics.values.where((e)=>seedPoems.any((p)=>p.author==e.author&&p.title==e.title&&PoetryStore.normalized(p.content).contains(PoetryStore.normalized(e.quote))));
     expect(covered.length,greaterThanOrEqualTo(60));
     expect(seedPoems.first.content,contains('床前明月光'));
