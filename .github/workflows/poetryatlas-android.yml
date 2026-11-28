@@ -34,8 +34,8 @@ jobs:
           from pathlib import Path
           p=Path('mobile/android/app/src/main/AndroidManifest.xml')
           manifest=p.read_text()
-          manifest=manifest.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application android:allowBackup="false" android:usesCleartextTraffic="false"', 1)
-          manifest=manifest.replace('<application', '<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n    <application', 1)
+          manifest=manifest.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application android:allowBackup="false" android:usesCleartextTraffic="false"', 1)
+          manifest=manifest.replace('<application', '<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n    <application', 1)
           manifest=manifest.replace('android:label="poetry_atlas"', 'android:label="诗境"')
           p.write_text(manifest, encoding='utf-8')
           gradle=Path('mobile/android/app/build.gradle.kts')
