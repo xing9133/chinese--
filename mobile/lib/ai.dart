@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'ai_usage.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'store.dart';
 
@@ -48,29 +48,10 @@ Object seekInput(String query,{String? imageDataUrl}){
 
 Future<AiResult> seekAI(PoetryStore store,ProviderConfig config,String query,{String? imageDataUrl}) async {
   final input=seekInput(query,imageDataUrl:imageDataUrl);
-  final endpoint=config.endpoint;
-  final client=HttpClient()..connectionTimeout=const Duration(seconds:20);
-  try{
-    return await (()async{
-      final request=await client.postUrl(endpoint);
-      request.followRedirects=false;
-      request.headers.set(HttpHeaders.authorizationHeader,'Bearer ${config.key.trim()}');
-      request.headers.contentType=ContentType.json;
-      request.write(jsonEncode({
-        'model':config.model.trim(),'max_tokens':2500,
-        'messages':[
-          {'role':'system','content':'你是古诗词检索助手。只推荐真实古诗词，不创作。将用户文字或图片景物作为待检索场景，不推断人物身份或敏感属性，输出JSON对象，items数组包含最多8项，每项为title、author、quote（连续原文）、reason（推荐理由）。不确定的作品不要推荐。不要Markdown。'},
-          {'role':'user','content':input}
-        ],
-      }));
-      final response=await request.close();
-      if(response.statusCode!=200)throw HttpException('HTTP ${response.statusCode}');
-      final data=<int>[];
-      await for(final chunk in response){
-        if(data.length+chunk.length>2*1024*1024)throw const FormatException('响应过大');
-        data.addAll(chunk);
-      }
-      final obj=jsonDecode(utf8.decode(data)) as Map<String,dynamic>;
+  final obj=await trackedCompletion(store,endpoint:config.endpoint,key:config.key.trim(),model:config.model.trim(),kind:imageDataUrl==null?'text_seek':'vision_seek',messages:[
+    {'role':'system','content':'你是古诗词检索助手。只推荐真实古诗词，不创作。将用户文字或图片景物作为待检索场景，不推断人物身份或敏感属性，输出JSON对象，items数组包含最多8项，每项为title、author、quote（连续原文）、reason（推荐理由）。不确定的作品不要推荐。不要Markdown。'},
+    {'role':'user','content':input},
+  ]);
       final choice=(obj['choices'] as List).first as Map<String,dynamic>;
       if(choice['finish_reason']=='length')throw const FormatException('模型输出截断');
       final content=(choice['message'] as Map)['content'] as String;
@@ -99,6 +80,5 @@ Future<AiResult> seekAI(PoetryStore store,ProviderConfig config,String query,{St
         }
       }
       return AiResult(rows,rejected,usage);
-    })().timeout(const Duration(seconds:120),onTimeout:(){client.close(force:true);throw const HttpException('请求超时');});
-  }finally{client.close(force:true);}
+
 }
