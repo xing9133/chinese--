@@ -73,7 +73,7 @@ class UpstreamInstaller {
       final req=await client!.getUrl(uri);req.followRedirects=false;
       final res=await req.close().timeout(const Duration(seconds:60));
       if([301,302,303,307,308].contains(res.statusCode)){
-        final location=res.headers.value('location');await res.drain<void>();
+        final location=res.headers.value('location');await res.timeout(const Duration(seconds:60)).drain<void>();
         if(location==null)throw const FormatException('无效跳转');
         uri=uri.resolve(location);continue;
       }
@@ -131,8 +131,9 @@ class UpstreamInstaller {
       if(cancelled)throw StateError('已取消');
       // Fixed-release file; never replace an installed corpus in place.
       if(await target.exists())throw StateError('已有数据库但校验标记不一致，请保留旧库并检查资源');
-      await unpacked.rename(target.path);
+      // Publish marker first; a crash before the database rename is retryable.
       await marker.writeAsString(expected,flush:true);
+      await unpacked.rename(target.path);
       return count;
     }finally{client?.close(force:true);client=null;await temp.delete(recursive:true);}
   }
