@@ -71,7 +71,7 @@ class SceneDetail extends StatelessWidget{
           TextButton.icon(onPressed:()async{
             final p=classics[id]!;
             try{
-              final row=await store.findExcerpt(p.author,p.quote,title:p.title)??await store.findExcerpt(p.author,p.quote);
+              final row=await store.curatedFull(p.author,p.title,p.quote)??await store.findExcerpt(p.author,p.quote,title:p.title)??await store.findExcerpt(p.author,p.quote);
               if(!context.mounted)return;
               if(row!=null){openPoem(row);}
               else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('本地全诗库尚无唯一匹配，请先导入诗词库。')));}
