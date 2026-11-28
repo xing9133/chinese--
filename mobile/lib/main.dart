@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
+import 'store.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final store = await PoetryStore.open();
+    runApp(PoetryApp(store: store));
+  } catch (_) {
+    runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('本地诗词库初始化失败，请重启应用。')))));
+  }
+}
+
+class PoetryApp extends StatelessWidget {
+  const PoetryApp({super.key, required this.store});
+  final PoetryStore store;
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: '诗境',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff486653)), scaffoldBackgroundColor: const Color(0xfff5f2e9)),
+    home: Home(store: store),
+  );
+}
+
+String field(Map<String,Object?> row, String key) => (row[key] ?? '').toString();
+
+class Home extends StatefulWidget {
+  const Home({super.key,required this.store});
+  final PoetryStore store;
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  int tab=0, revision=0;
+  bool importing=false;
+  Future<void> importCorpus() async {
+    if (importing) return;
+    setState(()=>importing=true);
+    try {
+      final selection=await FilePicker.platform.pickFiles(type: FileType.any,allowMultiple:false,withData:false);
+      if (selection==null) return;
+      final path=selection.files.single.path;
+      if (path==null) throw const FormatException('无法读取文件');
+      final count=await widget.store.importJsonl(path);
+      if (!mounted) return;
+      setState(()=>revision++);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('新增 $count 首诗词')));
+    } catch (_) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('导入失败：请选择由 PoetryAtlas 导出的 JSONL 文件。')));
+    } finally {
+      if(mounted) setState(()=>importing=false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages=<Widget>[
+      Today(store:widget.store,onBrowse:()=>setState(()=>tab=1),onImport:importCorpus,importing:importing),
+      Library(store:widget.store),
+      Library(store:widget.store,onlyFavorites:true),
+      ListView(padding:const EdgeInsets.all(20),children:[
+        const Text('本地诗词库',style:TextStyle(fontSize:24)),
+        const SizedBox(height:12),
+        FutureBuilder<int>(future:widget.store.count(),builder:(context,snapshot)=>Text('已导入：${snapshot.data ?? "—"} 首')),
+        const SizedBox(height:16),
+        FilledButton.icon(onPressed:importing?null:importCorpus,icon:const Icon(Icons.download),label:Text(importing?'正在导入…':'导入诗词 JSONL')),
+        const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('原文、收藏及笔记保存在设备本地。此版本仅提供离线字词检索，尚未接入在线 AI。')),
+      ]),
+    ];
+    return Scaffold(appBar:AppBar(title:const Text('诗境 · PoetryAtlas')),body:KeyedSubtree(key:ValueKey('$tab:$revision'),child:pages[tab]),
+      bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:importing?null:(i)=>setState(()=>tab=i),destinations:const [
+        NavigationDestination(icon:Icon(Icons.home_outlined),label:'首页'),
+        NavigationDestination(icon:Icon(Icons.search),label:'诗库'),
+        NavigationDestination(icon:Icon(Icons.favorite_border),label:'收藏'),
+        NavigationDestination(icon:Icon(Icons.person_outline),label:'我的'),
+      ]));
+  }
+}
+
+class Today extends StatelessWidget {
+  const Today({super.key,required this.store,required this.onBrowse,required this.onImport,required this.importing});
+  final PoetryStore store;
+  final VoidCallback onBrowse,onImport;
+  final bool importing;
+  @override
+  Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[
+    Text('一念一诗，一景一意',style:Theme.of(context).textTheme.headlineSmall),
+    const SizedBox(height:20),
+    const Text('每日诗词'),
+    FutureBuilder<Map<String,Object?>?>(future:store.daily(),builder:(context,snapshot){
+      if(snapshot.hasError) return const Text('读取诗词失败');
+      if(snapshot.connectionState!=ConnectionState.done) return const LinearProgressIndicator();
+      final row=snapshot.data;
+      if(row==null) return Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(children:[
+        const Text('尚未导入诗词库'),
+        FilledButton(onPressed:importing?null:onImport,child:Text(importing?'导入中…':'导入真实诗词')),
+      ])));
+      return Card(child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row))),child:Padding(padding:const EdgeInsets.all(24),child:Column(children:[
+        Text(field(row,'title'),style:Theme.of(context).textTheme.titleLarge),
+        Text('${field(row,'dynasty')} · ${field(row,'author')}'),
+        const SizedBox(height:18),
+        Text(field(row,'content'),textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.8)),
+      ]))));
+    }),
+    const SizedBox(height:20),
+    OutlinedButton.icon(onPressed:onBrowse,icon:const Icon(Icons.search),label:const Text('浏览与搜索诗词')),
+  ]);
+}
+
+class Library extends StatefulWidget {
+  const Library({super.key,required this.store,this.onlyFavorites=false});
+  final PoetryStore store;
+  final bool onlyFavorites;
+  @override
+  State<Library> createState()=>_LibraryState();
+}
+class _LibraryState extends State<Library>{
+  final query=TextEditingController();
+  List<Map<String,Object?>> rows=[];
+  bool busy=false,more=true;
+  String? error;
+  String activeQuery='';
+  @override
+  void initState(){super.initState(); load(reset:true);}
+  @override
+  void dispose(){query.dispose();super.dispose();}
+  Future<void> load({bool reset=false}) async {
+    if(busy)return;
+    setState((){
+      busy=true;error=null;
+      if(reset){rows=[];more=true;activeQuery=query.text;}
+    });
+    try{
+      final data=widget.onlyFavorites?await widget.store.favorites(offset:rows.length):await widget.store.browse(query:activeQuery,offset:rows.length);
+      if(mounted)setState((){rows.addAll(data);more=data.length==50;});
+    }catch(_){if(mounted)setState(()=>error='读取失败，请重试。');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override
+  Widget build(BuildContext context)=>Column(children:[
+    if(!widget.onlyFavorites) Padding(padding:const EdgeInsets.all(12),child:TextField(controller:query,maxLength:300,enabled:!busy,onSubmitted:(_)=>load(reset:true),decoration:InputDecoration(hintText:'诗名、作者、朝代或原句',counterText:'',suffixIcon:IconButton(onPressed:busy?null:()=>load(reset:true),icon:const Icon(Icons.search))))),
+    Expanded(child:ListView.builder(itemCount:rows.length+1,itemBuilder:(context,i){
+      if(i==rows.length){
+        if(busy)return const Padding(padding:EdgeInsets.all(24),child:Center(child:CircularProgressIndicator()));
+        if(error!=null)return TextButton(onPressed:()=>load(),child:Text(error!));
+        if(rows.isEmpty)return const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('暂无诗词')));
+        return more?TextButton(onPressed:()=>load(),child:const Text('加载更多')):const Center(child:Text('已到底部'));
+      }
+      final row=rows[i];
+      return ListTile(title:Text(field(row,'title')),subtitle:Text('${field(row,'dynasty')} · ${field(row,'author')}\n${field(row,'content')}',maxLines:3,overflow:TextOverflow.ellipsis),isThreeLine:true,trailing:const Icon(Icons.chevron_right),onTap:()async{
+        await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:widget.store,row:row)));
+        if(mounted&&widget.onlyFavorites)await load(reset:true);
+      });
+    })),
+  ]);
+}
+
+class Detail extends StatefulWidget{
+  const Detail({super.key,required this.store,required this.row});
+  final PoetryStore store;
+  final Map<String,Object?> row;
+  @override
+  State<Detail> createState()=>_DetailState();
+}
+class _DetailState extends State<Detail>{
+  bool saved=false,busy=true;
+  String get id=>field(widget.row,'id');
+  @override
+  void initState(){super.initState();refresh();}
+  Future<void> refresh()async{
+    try{
+      final value=await widget.store.isFavorite(id);
+      if(mounted)setState(()=>saved=value);
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> toggle()async{
+    setState(()=>busy=true);
+    try{
+      if(saved){await widget.store.removeFavorite(id);}else{await widget.store.favorite(id);}
+      await refresh();
+    }catch(_){if(mounted){setState(()=>busy=false);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('收藏操作失败')));}}
+  }
+  @override
+  Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(field(widget.row,'title')),actions:[
+    IconButton(onPressed:busy?null:toggle,icon:Icon(saved?Icons.favorite:Icons.favorite_border)),
+    IconButton(onPressed:()async{
+      await Clipboard.setData(ClipboardData(text:'${field(widget.row,'content')}\n——${field(widget.row,'author')}《${field(widget.row,'title')}》'));
+      if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制原文与出处')));
+    },icon:const Icon(Icons.copy)),
+  ]),body:ListView(padding:const EdgeInsets.all(24),children:[
+    Text(field(widget.row,'title'),textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),
+    Text('${field(widget.row,'dynasty')} · ${field(widget.row,'author')}',textAlign:TextAlign.center),
+    const SizedBox(height:30),
+    SelectableText(field(widget.row,'content'),textAlign:TextAlign.center,style:const TextStyle(fontSize:22,height:1.9)),
+  ]));
+}
