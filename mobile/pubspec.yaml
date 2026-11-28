@@ -1,7 +1,7 @@
 name: poetry_atlas
 description: PoetryAtlas local-first classical Chinese poetry companion.
 publish_to: 'none'
-version: 0.9.0+9
+version: 1.0.0-rc.1+10
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
@@ -23,3 +23,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/scenes_expansion.json
+    - assets/anthology_01.json
+    - assets/anthology_02.json
+    - assets/anthology_03.json
+    - assets/anthology_04.json
+    - assets/anthology_LICENSE.txt
