@@ -24,6 +24,11 @@ def configuration(form):
         raise ValueError("Invalid numeric limits")
     if not all(v.is_finite() and v>=0 for v in (a.price,a.daily)):
         raise ValueError("Invalid budget")
+    a.rates=None
+    if form.get("billing",["request"])[0]=="token":
+        a.rates=(Decimal(get("input_rate")),Decimal(get("output_rate")))
+        if a.price<=0 or not all(v.is_finite() and v>=0 for v in a.rates):
+            raise ValueError("Invalid token billing")
     a.base=os.environ["POETRY_API_BASE"]
     a.model=os.environ["POETRY_API_MODEL"]
     a.key=os.environ["POETRY_API_KEY"]
@@ -82,7 +87,10 @@ def page(builder):
 <label>每批首数 <input type="number" name="batch" min="1" max="500" value="50" required></label>
 <label>并发 <input type="number" name="workers" min="1" max="20" value="2" required></label>
 <label>最大调用次数 <input type="number" name="calls" min="1" value="10" required></label>
-<label>单次价格 <input type="number" name="price" step="any" min="0" value="0.05" required></label>
+<label>计费模式 <select name="billing"><option value="request">按次</option><option value="token">按Token</option></select></label>
+<label>输入元/百万Token <input type="number" name="input_rate" step="any" min="0" value="0"></label>
+<label>输出元/百万Token <input type="number" name="output_rate" step="any" min="0" value="0"></label>
+<label>单次价格/预留金额 <input type="number" name="price" step="any" min="0" value="0.05" required></label>
 <label>每日预算 <input type="number" name="daily" step="any" min="0" value="2" required></label>
 <label>最大输出 Token <input type="number" name="tokens" min="1" value="8192" required></label>
 <p><label><input type="checkbox" name="confirm" required>确认启动真实 API 请求，可能产生费用</label></p><button {'disabled' if builder.active() else ''}>开始 / 恢复</button></form>
