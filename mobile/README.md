@@ -1,4 +1,4 @@
-# PoetryAtlas Android v0.4.0 — development preview
+# PoetryAtlas Android v0.5.0 — development preview
 
 Flutter 3.32.8 / JDK 17. Original Go backend and Python tools remain intact.
 
@@ -21,22 +21,22 @@ From the Python builder, after importing genuine poems into poetryatlas.db:
 ```sh
 python -m poetryatlas.export_mobile --db poetryatlas.db poetry-source.jsonl
 ```
-Copy poetry-source.jsonl to the phone, open 诗境 → 我的 → 导入诗词 JSONL and choose the file. Source-only export contains ID/title/author/dynasty/content; no keys, personal journal, favorites or AI notes. Mobile import uses one transaction, reads lines incrementally and ignores already-known IDs. The file must originate from a trusted corpus; field validation does not establish literary authenticity. The complete corpus starts empty until imported. The separate curated scene catalog is available before import and is not counted as corpus records. Full corpus data acquisition and large-device import performance still need validation.
+Copy poetry-source.jsonl to the phone, open 诗境 → 我的 → 导入诗词 JSONL and choose the file. Source-only export contains ID/title/author/dynasty/content; no keys, personal journal, favorites or AI notes. Mobile import uses one transaction, reads lines incrementally and ignores already-known IDs. The file must originate from a trusted corpus; field validation does not establish literary authenticity. The initial source table contains 60 bundled classical works; the larger corpus still requires import. The separate curated scene catalog is available before import and is not counted as corpus records. Full corpus data acquisition and large-device import performance still need validation.
 
 ## Current scope
-Home, persisted daily poem, original-text exact substring lookup, paging, poem details, clipboard and favorites. Data persists in app-local SQLite. This is not a BGE-M3 semantic search client. Custom HTTPS provider settings and explicit AI global seeking are implemented in source. On-demand poem and excerpt notes are implemented in source; journal UI, image search and PNG export are not yet implemented. CI scaffold disables Android backup and cleartext traffic. Scene browsing and local search require no network or API fee. AI seeking is opt-in and may incur a charge. No release APK or device test is claimed.
+Home, persisted daily poem, original-text exact substring lookup, paging, poem details, clipboard and favorites. Data persists in app-local SQLite. This is not a BGE-M3 semantic search client. Custom HTTPS provider settings and explicit AI global seeking are implemented in source. On-demand poem and excerpt notes are implemented in source; journal UI and PNG export are implemented in source; image search and speech are not yet implemented. CI scaffold disables Android backup and cleartext traffic. Scene browsing and local search require no network or API fee. AI seeking is opt-in and may incur a charge. No release APK or device test is claimed.
 
 ## 人生百境（100种预设场景）
 
-首页可直接进入人生百境。内置10类、每类10个情境、77条独立经典摘句、190条主题关联（部分摘句跨主题复用）。按主题、作者、题名或摘句搜索和筛选；复制时附带出处。关联为编辑初稿，尚未逐条与指定权威底本核对；不等同于原作者意图。全诗阅读需要先导入可信原始语料，作者与连续摘句唯一匹配时打开本地原文。不唯一或未收录时不伪造全诗。
+首页可直接进入人生百境。内置10类、每类10个情境、127条独立经典摘句、323条主题关联（部分摘句跨主题复用）。按主题、作者、题名或摘句搜索和筛选；复制时附带出处。关联为编辑初稿，尚未逐条与指定权威底本核对；不等同于原作者意图。全诗阅读需要先导入可信原始语料，作者与连续摘句唯一匹配时打开本地原文。不唯一或未收录时不伪造全诗。
 
 ## 自由寻诗及自定义 API
 
-在我的 → AI接口设置填写可信服务商 HTTPS Base URL（如服务商要求 /v1，需填写）、Model、API Key。配置使用 flutter_secure_storage 加密存储；仅主动确认后将描述发送至所配置服务商。每次最多一次请求，最多2500输出Token，不自动重试；当前未提供交互费用预算或自动计费。AI独立推荐后，以题名、作者、原句核验，必要时允许同作者原句唯一匹配以兼容题名差异，显示数据库真实原文及题名。不展示未核验诗词。未导入诗词库时禁止AI请求。实际兼容性、费用及APK运行待验收。
+在我的 → AI接口设置填写可信服务商 HTTPS Base URL（如服务商要求 /v1，需填写）、Model、API Key。配置使用 flutter_secure_storage 加密存储；仅主动确认后将描述发送至所配置服务商。每次最多一次请求，最多2500输出Token，不自动重试；当前未提供交互费用预算或自动计费。AI独立推荐后，以题名、作者、原句核验，必要时允许同作者原句唯一匹配以兼容题名差异，显示数据库真实原文及题名。不展示未核验诗词。内置60首即可作为小规模核验库，AI调用确认框显示实际收录数量；未收录作品不显示为已核验推荐。实际兼容性、费用及APK运行待验收。
 
 本地 Android scaffold 若自行创建，须与CI保持一致：主 manifest 添加 INTERNET 权限、application 设置 allowBackup=false 与 usesCleartextTraffic=false，build.gradle.kts 设置 minSdk=23（Flutter默认若更高则不降低）。不将API密钥提交到GitHub。
 
-数据静态检查：100个场景名称无重复、全部存在摘句、190条关联无缺失ID。Dart测试已编写但尚未运行；未进行真实模型调用或真机验收。
+数据静态检查：100个场景名称无重复、全部存在摘句、323条关联无缺失ID。Dart测试已编写但尚未运行；未进行真实模型调用或真机验收。
 
 ## V0.3: 按需赏析与名句收藏
 
@@ -49,3 +49,11 @@ Home, persisted daily poem, original-text exact substring lookup, paging, poem d
 详情页 → 制作诗词卡片：四套配色、方形1080×1080或竖版1080×1440，选择连续原文，添加个人感悟用于复制朋友圈配文，PNG通过系统文件选择器保存。本地渲染，不调用模型。实际PNG导出、系统字体及Android存储兼容性尚待测试；未接入微信直接分享。日记与收藏目前仅保存在本机，卸载或清除数据可能丢失。
 
 V0.4未进行Flutter编译或真机验收，未调用任何付费模型。下一步优先完成可验证的APK、内置完整精选诗词和移动端多模态/朗读功能。
+
+## V0.5：内置全诗和个人资料备份
+
+首次启动将60首编辑录入的完整经典作品安装至本地source表，使用与Python兼容的SHA-256字段指纹（当前内置简体文本）。已有相同ID不覆盖；不同底本或不同题名可能形成不同版本。127条内置摘句中63条与60首全诗的作者、题名、连续原文匹配（静态检查）；其余64条仍需导入语料。此检查不等同于权威版本校勘。词作小序并非全部收录。初始诗库不是34万首全量库，AI寻诗确认对话框提示实际本地数量。
+
+我的 → 个人数据备份与恢复。备份为最多50 MiB的未加密JSON，包含收藏、日记、赏析历史，以及收藏/全诗赏析关联的原文，不包含API Key、接口配置或完整语料库。只恢复可信的个人备份；原文冲突或无效字段会拒绝并回滚。合并保留现有同ID收藏、现有赏析键的全部缓存；日记按内容去重，不同步删除/编辑。恢复不覆盖整个数据库；无跨设备自动同步。文件可能含私人日记，请勿上传公开仓库。
+
+新增 seed_backup_test.dart 测试源码；Flutter SDK在当前执行环境不可用，GitHub域名解析失败，连接器未返回CI状态，尚不能确认编译或APK产物。用户可在 GitHub Actions → PoetryAtlas Android APK → Run workflow 手动启动。下一步为安卓多模态以图寻诗、语音朗读和真机验收。
