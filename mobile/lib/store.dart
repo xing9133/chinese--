@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'seed_poems.dart';
 
 class PoetryStore {
   PoetryStore(this.db);
@@ -24,7 +25,25 @@ class PoetryStore {
         await createJournalTable(db);
         await db.execute('CREATE TABLE favorites(id TEXT PRIMARY KEY REFERENCES source(id), note TEXT NOT NULL DEFAULT \'\', saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
       });
-    return PoetryStore(db);
+    final store=PoetryStore(db);
+    await store.installSeed();
+    return store;
+  }
+
+  Future<void> installSeed()async{
+    await db.transaction((txn)async{
+      final batch=txn.batch();
+      for(final poem in seedPoems){
+        batch.insert('source',poem.row,conflictAlgorithm:ConflictAlgorithm.ignore);
+      }
+      await batch.commit(noResult:true);
+    });
+  }
+  Future<Map<String,Object?>?> curatedFull(String author,String title,String quote)async{
+    final matching=seedPoems.where((p)=>p.author==author&&p.title==title&&normalized(p.content).contains(normalized(quote))).toList();
+    if(matching.length!=1)return null;
+    final rows=await db.query('source',where:'id=?',whereArgs:[matching.single.id],limit:1);
+    return rows.isEmpty?null:rows.single;
   }
 
   static Future<void> createJournalTable(Database db) async {
