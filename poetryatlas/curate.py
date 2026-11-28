@@ -125,7 +125,7 @@ def main():
                 with open(a.originals,'x',encoding='utf-8') as f:
                     for ident in sorted({r['source_id'] for r in reviewed if r.get('approved') is True}):
                         row=db.execute('SELECT id,dynasty,author,title,content FROM source WHERE id=?',(ident,)).fetchone()
-                        f.write(json.dumps(dict(zip(('id','dynasty','author','title','content'),row)),ensure_ascii=False)+'\\n')
+                        f.write(json.dumps(dict(zip(('id','dynasty','author','title','content'),row)),ensure_ascii=False)+'\n')
         with open(a.output,"x",encoding="utf-8") as f: json.dump(result,f,ensure_ascii=False,indent=2)
     finally: db.close()
 
