@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'store.dart';
 import 'auto_builder_page.dart';
+import 'corpus_download_page.dart';
 import 'anthology.dart';
 import 'anthology_page.dart';
 import 'scene_browser.dart';
@@ -116,6 +117,10 @@ class _HomeState extends State<Home> {
         const SizedBox(height:12),
         FutureBuilder<int>(future:widget.store.count(),builder:(context,snapshot)=>Text('本地共有：${snapshot.data ?? "—"} 首')),
         const SizedBox(height:16),
+        OutlinedButton.icon(onPressed:importing?null:()async{
+          await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CorpusDownloadPage(store:widget.store)));
+          if(mounted)setState(()=>revision++);
+        },icon:const Icon(Icons.cloud_download_outlined),label:const Text('下载并导入诗词库')),
         FilledButton.icon(onPressed:importing?null:importCorpus,icon:const Icon(Icons.download),label:Text(importing?'正在导入…':'导入诗词 JSONL')),
         OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings),label:const Text('AI接口设置')),
         const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('原文、收藏及笔记保存在设备本地。AI寻诗需主动确认联网和费用。')),
