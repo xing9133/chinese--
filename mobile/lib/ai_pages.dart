@@ -113,10 +113,10 @@ class _FreeSeekState extends State<FreeSeek>{
     VoiceInput(enabled:!busy,onListening:(v){if(mounted)setState(()=>voiceActive=v);},onResult:(s){if(mounted)query.text=s.length>2000?s.substring(0,2000):s;}),
     Wrap(spacing:8,children:[
       OutlinedButton(onPressed:busy||voiceActive?null:()=>run(false),child:const Text('本地搜索')),
-      OutlinedButton.icon(onPressed:busy||voiceActive?null:semantic,icon:const Icon(Icons.psychology_outlined),label:const Text('语义寻诗')),
-      TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('语义服务设置')),
+      TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('实验性语义服务设置')),
       FilledButton.icon(onPressed:busy||voiceActive?null:()=>run(true),icon:const Icon(Icons.auto_awesome),label:const Text('AI全局寻诗')),
     ]),
+    ExpansionTile(title:const Text('可选联网语义检索（实验性）'),subtitle:const Text('公开站点尚未确认支持BGE-M3；不影响离线功能'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
     if(busy)const LinearProgressIndicator(),
     Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(status)),
     for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Text('${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),onTap:()=>widget.openPoem(row))),
