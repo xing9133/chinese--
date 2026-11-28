@@ -60,7 +60,7 @@ class UpstreamCorpus {
     return rows.map(adapt).toList();
   }
   static Future<Map<String,Object?>?> findExcerpt(Database db,String author,String needle,{String? title})async{
-    final matches=<Map<String,Object?>>{};
+    final matches=<String,Map<String,Object?>>{};
     for(final s in ['hans','hant']){
       final rows=await db.rawQuery('SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_$s p JOIN authors_zh_$s a ON a.id=p.author_id LEFT JOIN dynasties_zh_$s d ON d.id=p.dynasty_id WHERE a.name=? ${title==null?'':'AND p.title=?'}',[author,if(title!=null)title]);
       for(final raw in rows){
