@@ -75,13 +75,15 @@ Future<Map<String,int>> restorePersonal(PoetryStore store,String path)async{
   final data=parsePersonal(await file.readAsBytes());
   return store.db.transaction((txn)async{
     final counts=<String,int>{};
+    final existingNotes=(await txn.query('ai_notes',columns:['cache_key'],distinct:true)).map((r)=>r['cache_key']).toSet();
     for(final table in backupColumns.keys){
       int added=0;
       for(final row in data[table]!){
+        if(table=='ai_notes'&&existingNotes.contains(row['cache_key']))continue;
         if(table=='source'){
           final old=await txn.query(table,where:'id=?',whereArgs:[row['id']],limit:1);
           if(old.isNotEmpty){
-            if(backupColumns[table]!.any((k)=>old.first[k]!=row[k]))throw const FormatException('原诗ID冲突，恢复已取消');
+            if(backupColumns[table]!.any((k)=>(old.first[k] as String).trim().replaceAll(RegExp(r'\s+'),' ')!=(row[k] as String).trim().replaceAll(RegExp(r'\s+'),' ')))throw const FormatException('原诗ID冲突，恢复已取消');
             continue;
           }
         }
