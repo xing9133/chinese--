@@ -14,7 +14,7 @@ class CorpusDownload {
     if(u.scheme!='https'||u.host.isEmpty||u.userInfo.isNotEmpty||u.hasFragment)throw const FormatException('仅支持HTTPS直接下载地址');
     return u;
   }
-  Future<int> run(String url,String checksum,void Function(int,int?) progress)async{
+  Future<int> run(String url,String checksum,void Function(int,int?) progress,{required void Function() onImport})async{
     final uri=checkedUrl(url);
     if(!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(checksum))throw const FormatException('请输入完整SHA-256校验值');
     cancelled=false;
@@ -50,6 +50,7 @@ class CorpusDownload {
       if(cancelled)throw const FileSystemException('下载取消');
       // Existing importer uses one SQLite transaction; no partial corpus on invalid JSONL.
       progress(bytes,bytes);
+      onImport();
       return await store.importJsonl(file.path);
     }finally{
       client.close(force:true);_client=null;
