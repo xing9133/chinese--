@@ -1,6 +1,5 @@
-
 import 'package:flutter/material.dart';
-import 'corpus_download.dart';
+import 'upstream_corpus.dart';
 import 'store.dart';
 class CorpusDownloadPage extends StatefulWidget {
   const CorpusDownloadPage({super.key,required this.store});
@@ -8,31 +7,42 @@ class CorpusDownloadPage extends StatefulWidget {
   @override State<CorpusDownloadPage> createState()=>_CorpusDownloadPageState();
 }
 class _CorpusDownloadPageState extends State<CorpusDownloadPage>{
-  final url=TextEditingController(),checksum=TextEditingController();
-  late final engine=CorpusDownload(widget.store);
-  bool busy=false,importing=false;
+  final installer=UpstreamInstaller();
+  bool busy=false,installed=false;
+  int? count,total;
   int bytes=0;
-  int? total;
-  String status='';
-  @override void dispose(){engine.cancel();url.dispose();checksum.dispose();super.dispose();}
+  String status='',phase='';
+  @override void initState(){super.initState();refresh();}
+  Future<void> refresh()async{
+    final db=await UpstreamCorpus.open();
+    try{
+      final n=db==null?null:(await db.rawQuery('SELECT COUNT(*) AS n FROM poems_zh_hans')).single['n'] as int;
+      if(mounted)setState((){installed=n!=null;count=n;});
+    }finally{await db?.close();}
+  }
   Future<void> start()async{
     if(busy)return;
-    setState((){busy=true;importing=false;bytes=0;total=null;status='正在下载并校验';});
+    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('安装完整原始诗库？'),content:const Text('从原项目 GitHub Releases 下载 v0.8.0 GZIP 数据库。建议使用 Wi-Fi，并预留数GB存储空间。无需AI接口。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('继续'))]));
+    if(yes!=true||!mounted)return;
+    setState((){busy=true;status='';phase='获取校验信息';bytes=0;total=null;});
     try{
-      final n=await engine.run(url.text,checksum.text.trim(),(b,t){if(mounted)setState((){bytes=b;total=t;});},onImport:(){if(mounted)setState(()=>importing=true);});
-      if(mounted)setState(()=>status='成功新增 $n 条原文记录');
-    }catch(_){if(mounted)setState(()=>status='下载或导入失败：检查网络、直链、校验值和存储空间。原有诗库保留。');}
+      final n=await installer.install((s,b,t){if(mounted)setState((){phase=s;bytes=b;total=t;});});
+      if(mounted)setState((){count=n;installed=true;status='完整原始诗库已安装：$n 条';});
+    }catch(e){if(mounted)setState(()=>status='安装未完成，原有诗库保留。请检查网络及存储空间。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
-  @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(appBar:AppBar(title:const Text('下载原始诗词库')),body:ListView(padding:const EdgeInsets.all(20),children:[
-    const Text('使用可信发布者提供的 HTTPS JSONL 直链及 SHA-256。当前未配置官方公开下载源；GitHub Actions 的 ZIP 产物不是直链。'),
-    TextField(controller:url,enabled:!busy,decoration:const InputDecoration(labelText:'JSONL HTTPS 下载地址')),
-    TextField(controller:checksum,enabled:!busy,decoration:const InputDecoration(labelText:'SHA-256（64位十六进制）')),
-    const Text('最多512 MiB，下载后校验，校验通过才导入。请保持应用前台；不支持断点下载。'),
-    FilledButton(onPressed:busy?null:start,child:const Text('下载并导入')),
-    if(busy)LinearProgressIndicator(value:importing||total==null||total==0?null:bytes/total!),
-    if(busy)Text(importing?'正在事务导入，请勿关闭APP':'已下载 ${(bytes/1048576).toStringAsFixed(1)} MiB'),
-    if(busy&&!importing)TextButton(onPressed:engine.cancel,child:const Text('取消下载')),
-    Text(status),
+  @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(appBar:AppBar(title:const Text('诗词资源管理')),body:ListView(padding:const EdgeInsets.all(20),children:[
+    FutureBuilder<int>(future:widget.store.count(),builder:(context,s)=>Text('内置及个人原文：${s.data??"—"} 条')),
+    const Divider(),
+    const Text('完整古诗词数据库',style:TextStyle(fontSize:22)),
+    const Text('来源：palemoky/chinese-poetry-api · v0.8.0'),
+    Text(installed?'已安装：$count 条简体记录（另含繁体表）':'尚未安装'),
+    const Text('自动下载、校验与解压；独立只读库，不替换个人数据库。'),
+    FilledButton.icon(onPressed:busy?null:start,icon:const Icon(Icons.cloud_download),label:Text(installed?'检查已安装数据库':'一键下载完整诗库')),
+    if(busy)LinearProgressIndicator(value:total!=null&&total!>0&&bytes<=total!?bytes/total!:null),
+    if(busy)Text('$phase · ${(bytes/1048576).toStringAsFixed(1)} MiB'),
+    if(busy)TextButton(onPressed:installer.cancel,child:const Text('取消安装')),
+    if(status.isNotEmpty)Text(status),
+    const Text('当前固定版本，不自动切换其他发布版本；语义向量库尚未接入。'),
   ])));
 }
