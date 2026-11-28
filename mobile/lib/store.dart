@@ -176,10 +176,10 @@ class PoetryStore {
     if (q.length > 300 || offset < 0 || limit < 1 || limit > 100) {
       throw const FormatException('无效搜索条件');
     }
-    return db.query('source',
-      where: q.isEmpty ? null : 'instr(title,?)>0 OR instr(author,?)>0 OR instr(content,?)>0 OR instr(dynasty,?)>0',
-      whereArgs: q.isEmpty ? null : [q,q,q,q],
-      orderBy: 'title,author,id', limit: limit, offset: offset);
+    if(q.isEmpty)return db.query('source',orderBy:'title,author,id',limit:limit,offset:offset);
+    final aliases=PoemEdition.matchingQuery(q);
+    final aliasClause=aliases.isEmpty?'':' OR '+List.filled(aliases.length,'(author=? AND title=?)').join(' OR ');
+    return db.rawQuery('SELECT * FROM source WHERE (instr(title,?)>0 OR instr(author,?)>0 OR instr(content,?)>0 OR instr(dynasty,?)>0$aliasClause) ORDER BY (CASE WHEN title=? THEN 100 ELSE 0 END + CASE WHEN instr(title,?)>0 THEN 25 ELSE 0 END + CASE WHEN author=? THEN 20 ELSE 0 END + CASE WHEN instr(content,?)>0 THEN 10 ELSE 0 END) DESC,title,author,id LIMIT ? OFFSET ?',[q,q,q,q,for(final e in aliases)...[e.author,e.title],q,q,q,q,limit,offset]);
   }
 
   Future<Map<String,Object?>?> daily() async {
