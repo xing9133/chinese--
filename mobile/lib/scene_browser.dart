@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'scenes.dart';
 import 'store.dart';
 import 'excerpt_page.dart';
+import 'auto_builder.dart';
+import 'auto_builder_page.dart';
 
 class SceneBrowser extends StatefulWidget {
   const SceneBrowser({super.key,required this.store,required this.openPoem,required this.openSearch,this.initialGroup});
@@ -84,6 +86,13 @@ class SceneDetail extends StatelessWidget{
         ]),
       ]))),
     const SizedBox(height:12),
+    FutureBuilder<int>(future:()async{
+      await AutoBuilder(store).init();
+      return (await store.db.rawQuery('SELECT COUNT(*) AS n FROM auto_scenes WHERE topic=?',[scene.name])).single['n'] as int;
+    }(),builder:(context,snapshot){
+      final n=snapshot.data??0;
+      return OutlinedButton.icon(onPressed:n==0?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AutoTopicPage(store:store,topic:scene.name,openPoem:openPoem))),icon:const Icon(Icons.auto_awesome),label:Text(n==0?'暂无自动推荐，请先一键构建':'更多自动推荐 · $n 首（未人工审核）'));
+    }),
     FilledButton.icon(onPressed:()=>openSearch(scene.name),icon:const Icon(Icons.auto_awesome),label:const Text('围绕此心境继续寻诗')),
   ]));
 }
