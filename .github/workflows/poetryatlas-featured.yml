@@ -1,0 +1,66 @@
+name: PoetryAtlas Featured Builder
+on:
+  workflow_dispatch:
+    inputs:
+      per_topic:
+        description: 'Candidate works per topic (20, 40, 60 or 100)'
+        type: choice
+        options: ['20', '40', '60', '100']
+        default: '40'
+      max_files:
+        description: '0 = all supported source files; use 2 for smoke test'
+        default: '0'
+        required: true
+      mode:
+        description: 'Scan candidates or compile manually reviewed records'
+        type: choice
+        options: [scan, reviewed]
+        default: scan
+      reviewed_path:
+        description: 'Repository-relative JSON path (reviewed mode only)'
+        default: 'content/reviewed.json'
+      pack_id:
+        description: 'Unique ID for reviewed content pack'
+        default: 'featured-001'
+permissions:
+  contents: read
+jobs:
+  featured:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test content builder
+        run: python -m unittest poetryatlas.test_corpus poetryatlas.test_curate poetryatlas.test_featured -v
+      - name: Import pinned original corpus
+        env:
+          MAX_FILES: ${{ inputs.max_files }}
+        run: |
+          mkdir -p work
+          python -m poetryatlas.corpus --db work/corpus.db import poetry-data --max-files "$MAX_FILES" --revision "$(git -C poetry-data rev-parse HEAD)"
+      - name: Build content
+        env:
+          MODE: ${{ inputs.mode }}
+          LIMIT: ${{ inputs.per_topic }}
+          REVIEWED: ${{ inputs.reviewed_path }}
+          PACK_ID: ${{ inputs.pack_id }}
+        run: |
+          if [ "$MODE" = reviewed ]; then
+            python -m poetryatlas.featured --db work/corpus.db --output output --reviewed "$REVIEWED" --pack-id "$PACK_ID"
+          else
+            python -m poetryatlas.featured --db work/corpus.db --output output --limit "$LIMIT"
+          fi
+          cp poetry-data/LICENSE output/UPSTREAM_LICENSE.txt
+          git -C poetry-data rev-parse HEAD > output/UPSTREAM_REVISION.txt
+          cat output/manifest.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoetryAtlas-featured-${{ inputs.mode }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
