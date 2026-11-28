@@ -13,6 +13,7 @@ from .storage import connect, pending
 from .runner import ledger, run
 from .manual import import_batch
 from .cli import PROMPT
+from .review import records, change
 
 def configuration(form):
     def get(k): return form[k][0]
@@ -63,7 +64,7 @@ class Builder:
             m=db.execute("SELECT COUNT(*) FROM enrichment").fetchone()[0]
             costs=list(db.execute("SELECT cost FROM request_ledger"))
             today=list(db.execute("SELECT cost FROM request_ledger WHERE day=date('now')"))
-            rows=db.execute("SELECT id,day,status,poems,saved,cost FROM request_ledger ORDER BY id DESC LIMIT 20").fetchall()
+            rows=db.execute("SELECT l.id,l.day,l.status,l.poems,l.saved,l.cost,d.prompt_tokens,d.completion_tokens,d.error_kind FROM request_ledger l LEFT JOIN request_details d ON l.id=d.request_id ORDER BY l.id DESC LIMIT 20").fetchall()
             return n,m,sum((Decimal(x[0]) for x in costs),Decimal(0)),sum((Decimal(x[0]) for x in today),Decimal(0)),rows
         finally: db.close()
 
@@ -88,7 +89,21 @@ def page(builder):
 <form method="post" action="/stop">{csrf}<button {'disabled' if not builder.active() else ''}>停止派发新请求</button></form></section>
 <section><h2>ChatGPT 人工模式</h2><form method="post" action="/export">{csrf}<label>导出首数 <input type="number" name="limit" min="1" max="200" value="30"></label><button>导出待处理批次</button></form>
 <form method="post" action="/import">{csrf}<textarea name="data" placeholder="粘贴模型返回的 JSON" required></textarea><button>导入并校验</button></form></section>
-<section><h2>最近请求记录</h2><table><tr><th>ID</th><th>日期</th><th>状态</th><th>请求首数</th><th>有效</th><th>预估费用</th></tr>{tr}</table></section></html>"""
+<section><h2>人工审核</h2><a href="/review">打开待审核诗词</a></section>
+<section><h2>最近请求记录</h2><table><tr><th>ID</th><th>日期</th><th>状态</th><th>请求首数</th><th>有效</th><th>预估费用</th><th>输入Token</th><th>输出Token</th><th>失败原因</th></tr>{tr}</table></section></html>"""
+
+def review_page(builder):
+    db=connect(builder.path)
+    try: rows=list(records(db,"unreviewed",10))
+    finally: db.close()
+    esc=html.escape
+    parts=['<!doctype html><meta charset="utf-8"><h1>待审核诗词（前10首）</h1><a href="/">返回</a>']
+    if not rows: parts.append("<p>暂无待审核数据。</p>")
+    for row in rows:
+        payload=esc(json.dumps(row["payload"],ensure_ascii=False,indent=2))
+        ident=esc(row["id"],quote=True)
+        parts.append(f'<hr><h2>{esc(row["title"])} · {esc(row["author"])}</h2><pre style="white-space:pre-wrap">{esc(row["content"])}</pre><p>来源模型：{esc(row["model"])}</p><form method="post" action="/review"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{ident}"><textarea name="payload" rows="14" style="width:95%">{payload}</textarea><p><button name="action" value="edit">保存修改</button> <button name="action" value="approved">批准已保存版本</button> <button name="action" value="rejected">拒绝</button> <button name="action" value="requeue">归档并重新排队</button></p></form>')
+    return "".join(parts)
 
 def make_handler(builder, port):
     class Handler(BaseHTTPRequestHandler):
@@ -105,6 +120,7 @@ def make_handler(builder, port):
             self.end_headers(); self.wfile.write(data)
         def do_GET(self):
             if not self.valid_host(): return self.reply("Forbidden",403)
+            if self.path=="/review": return self.reply(review_page(builder))
             if self.path!="/": return self.reply("Not found",404)
             self.reply(page(builder))
         def do_POST(self):
@@ -122,6 +138,15 @@ def make_handler(builder, port):
                     builder.start(configuration(form))
                 elif self.path=="/stop":
                     builder.stop.set()
+                elif self.path=="/review":
+                    with builder.lock:
+                        if builder.active(): raise ValueError("请先停止 API 任务")
+                        db=connect(builder.path)
+                        try:
+                            action=form["action"][0]
+                            change(db,form["id"][0],action,json.loads(form["payload"][0]) if action=="edit" else None)
+                        finally: db.close()
+                    self.send_response(303); self.send_header("Location","/review"); self.end_headers(); return
                 elif self.path in ("/export","/import"):
                     with builder.lock:
                         if builder.active(): raise ValueError("请先停止 API 任务")
