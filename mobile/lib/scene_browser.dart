@@ -5,6 +5,7 @@ import 'store.dart';
 import 'excerpt_page.dart';
 import 'auto_builder.dart';
 import 'auto_builder_page.dart';
+import 'bundled_preset.dart';
 
 class SceneBrowser extends StatefulWidget {
   const SceneBrowser({super.key,required this.store,required this.openPoem,required this.openSearch,this.initialGroup});
@@ -86,6 +87,16 @@ class SceneDetail extends StatelessWidget{
         ]),
       ]))),
     const SizedBox(height:12),
+    FutureBuilder<List<Map<String,Object?>>>(future:BundledPreset.browse(store,scene.name),builder:(context,snapshot){
+      if(snapshot.hasError)return const Text('内置扩展推荐读取失败');
+      if(!snapshot.hasData)return const LinearProgressIndicator();
+      final rows=snapshot.data!;
+      if(rows.isEmpty)return const SizedBox.shrink();
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('内置自动精选 · ${rows.length}首（未人工审核）',style:Theme.of(context).textTheme.titleLarge),
+        for(final row in rows)Card(child:ListTile(title:Text(row['quote'] as String),subtitle:Text('${row['author']}《${row['title']}》'),onTap:()=>openPoem(row))),
+      ]);
+    }),
     FutureBuilder<int>(future:()async{
       await AutoBuilder(store).init();
       return (await store.db.rawQuery('SELECT COUNT(*) AS n FROM auto_scenes WHERE topic=?',[scene.name])).single['n'] as int;
