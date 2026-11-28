@@ -32,17 +32,32 @@ jobs:
           cp -a "$RUNNER_TEMP/poetry_atlas/android" mobile/android
           python - <<'PY'
           from pathlib import Path
-          p=Path('mobile/android/app/src/main/AndroidManifest.xml')
-          manifest=p.read_text()
-          manifest=manifest.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application android:allowBackup="false" android:usesCleartextTraffic="false"', 1)
-          manifest=manifest.replace('<application', '<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n    <application', 1)
-          manifest=manifest.replace('android:label="poetry_atlas"', 'android:label="诗境"')
-          p.write_text(manifest, encoding='utf-8')
-          gradle=Path('mobile/android/app/build.gradle.kts')
-          if not gradle.exists(): raise RuntimeError("Unexpected Android scaffold")
-          source=gradle.read_text()
-          if 'minSdk = flutter.minSdkVersion' not in source: raise RuntimeError("Unexpected minSdk configuration")
-          gradle.write_text(source.replace('minSdk = flutter.minSdkVersion','minSdk = maxOf(23, flutter.minSdkVersion)'),encoding='utf-8')
+          import xml.etree.ElementTree as ET
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
+          a = lambda name: "{"+ns+"}"+name
+          p = Path("mobile/android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(p)
+          root = tree.getroot()
+          app = root.find("application")
+          if app is None: raise RuntimeError("Missing application manifest node")
+          app.set(a("label"), "诗境")
+          app.set(a("allowBackup"), "false")
+          app.set(a("usesCleartextTraffic"), "false")
+          for permission in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO"):
+              if not any(el.get(a("name")) == permission for el in root.findall("uses-permission")):
+                  el = ET.Element("uses-permission", {a("name"):permission})
+                  root.insert(0, el)
+          queries = root.find("queries")
+          if queries is None: queries = ET.SubElement(root, "queries")
+          for service in ("android.intent.action.TTS_SERVICE", "android.speech.RecognitionService"):
+              if not any(el.get(a("name")) == service for el in queries.findall("intent/action")):
+                  ET.SubElement(ET.SubElement(queries, "intent"), "action", {a("name"):service})
+          tree.write(p, encoding="utf-8", xml_declaration=True)
+          gradle = Path("mobile/android/app/build.gradle.kts")
+          source = gradle.read_text()
+          if "minSdk = flutter.minSdkVersion" not in source: raise RuntimeError("Unexpected minSdk configuration")
+          gradle.write_text(source.replace("minSdk = flutter.minSdkVersion","minSdk = maxOf(23, flutter.minSdkVersion)"), encoding="utf-8")
           PY
       - name: Resolve Flutter dependencies
         working-directory: mobile
