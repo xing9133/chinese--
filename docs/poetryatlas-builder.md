@@ -100,3 +100,14 @@ python -m poetryatlas.vision photo.jpg --query '秋天江边的落日' --execute
 第一条只提示需要确认，不读取图片或联网。第二条发送一次图文请求，需明确配置 POETRY_VISION_BASE、POETRY_VISION_MODEL、POETRY_VISION_KEY；模型必须支持 OpenAI-compatible image_url 多模态输入，普通文本模型不一定支持。JPEG、PNG、WebP 最大 5 MiB，当前仅校验文件头及大小，不解码或去除 EXIF。发送前应使用无敏感人物和位置元数据的图片；原图会交给配置的供应商，可能产生费用，不纳入批量构建预算。结果沿用本地诗名、作者、原句核验，不展示无法核验的作品。不自动保存图片或描述，不自动重试。网页上传和安卓相册入口待开发。
 
 新增 test_share.py 包含每日诗词稳定性、四主题两比例 SVG 解析及文本转义、图片调用确认和模拟核验测试。尚未执行仓库完整测试。
+
+
+## 按需释义与深度赏析
+从 /seek 或 /daily 打开释义与赏析页面。GET 页面只读缓存，不发模型请求。首次生成需勾选明确费用确认；一次请求最多输出 2500 Token，生成基础增强及深度赏析。后续直接读本地缓存，无需再次请求。主动刷新会追加新的深度赏析版本，但不覆盖已有基础增强或审核状态；基础增强修改、拒绝、重新排队由审核中心管理，并使旧赏析失效（保留历史）。新基础增强及审核变更会增量刷新已经建立的 FTS5 索引；首次仍需 search rebuild。全量导入或批量生成后仍应重建索引。FTS 单条更新目前可能扫描索引，性能须实测。
+
+```sh
+python -m poetryatlas.appreciation POEM_ID
+python -m poetryatlas.appreciation POEM_ID --execute
+python -m poetryatlas.appreciation POEM_ID --execute --refresh
+```
+使用现有 POETRY_API_BASE、POETRY_API_MODEL、POETRY_API_KEY；未显式允许时不请求。不同模型不自动触发刷新。费用暂独立于批量构建预算，返回用量仅为服务商报告。普通生成有缓存即返回；显式刷新可能再次计费。不要刷新已提交的付费 POST 页面。AI 历史背景与文学解释未经人工审核，原文核验不等于事实核验。跨进程请求标记防止同诗同时生成，进程崩溃后可能留下标记；确认没有任何同诗请求运行时，才可通过 SQLite 手动清理 appreciation_inflight 对应记录。CLI 不应与批量生成并行使用。test_appreciation.py 新增四项单元测试，尚待完整运行验收。无需预先生成全部诗词的释义。
