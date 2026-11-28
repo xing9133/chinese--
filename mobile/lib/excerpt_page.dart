@@ -1,0 +1,77 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'notes_panel.dart';
+import 'store.dart';
+
+class ExcerptPage extends StatefulWidget {
+  const ExcerptPage({super.key,required this.store,required this.id,required this.title,required this.author,required this.dynasty,required this.quote});
+  final PoetryStore store;
+  final String id,title,author,dynasty,quote;
+  @override State<ExcerptPage> createState()=>_ExcerptPageState();
+}
+class _ExcerptPageState extends State<ExcerptPage>{
+  bool saved=false,busy=true;
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    try{
+      final rows=await widget.store.excerpts();
+      if(mounted)setState(()=>saved=rows.any((r)=>r['id']==widget.id));
+    }catch(_){if(mounted)show('读取收藏失败');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  void show(String value)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));
+  Future<void> toggle()async{
+    if(busy)return;
+    setState(()=>busy=true);
+    try{
+      if(saved){await widget.store.removeExcerpt(widget.id);}
+      else{await widget.store.saveExcerpt(widget.id,widget.title,widget.author,widget.dynasty,widget.quote);}
+      if(mounted)setState(()=>saved=!saved);
+    }catch(_){if(mounted)show('收藏失败');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext context){
+    final poem=<String,Object?>{'title':widget.title,'author':widget.author,'dynasty':widget.dynasty,'content':widget.quote,'scope':'excerpt'};
+    final key='excerpt:v1:'+jsonEncode([widget.dynasty,widget.author,widget.title,widget.quote]);
+    return Scaffold(appBar:AppBar(title:const Text('经典摘句'),actions:[
+      IconButton(onPressed:busy?null:toggle,icon:Icon(saved?Icons.favorite:Icons.favorite_border),tooltip:'收藏名句'),
+      IconButton(onPressed:()async{
+        await Clipboard.setData(ClipboardData(text:'${widget.quote}\n——${widget.author}《${widget.title}》'));
+        if(mounted)show('已复制摘句及出处');
+      },icon:const Icon(Icons.copy)),
+    ]),body:ListView(padding:const EdgeInsets.all(24),children:[
+      Text(widget.title,textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge),
+      Text('${widget.dynasty} · ${widget.author}',textAlign:TextAlign.center),
+      const SizedBox(height:20),
+      SelectableText(widget.quote,textAlign:TextAlign.center,style:const TextStyle(fontSize:24,height:1.8)),
+      const SizedBox(height:12),
+      const Text('本页为内置精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),
+      NotesPanel(store:widget.store,cacheKey:key,poem:poem),
+    ]));
+  }
+}
+class ExcerptFavorites extends StatefulWidget{
+  const ExcerptFavorites({super.key,required this.store});
+  final PoetryStore store;
+  @override State<ExcerptFavorites> createState()=>_ExcerptFavoritesState();
+}
+class _ExcerptFavoritesState extends State<ExcerptFavorites>{
+  late Future<List<Map<String,Object?>>> rows;
+  @override void initState(){super.initState();rows=widget.store.excerpts();}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('我的名句收藏')),body:FutureBuilder<List<Map<String,Object?>>>(
+    future:rows,builder:(context,snapshot){
+      if(snapshot.hasError)return const Center(child:Text('读取收藏失败'));
+      if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+      final values=snapshot.data!;
+      if(values.isEmpty)return const Center(child:Text('暂无名句收藏，可从人生百境添加'));
+      return ListView.builder(itemCount:values.length,itemBuilder:(context,i){
+        final r=values[i];
+        return Card(child:ListTile(title:Text(r['quote'] as String),subtitle:Text('${r['author']}《${r['title']}》'),onTap:()async{
+          await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ExcerptPage(store:widget.store,id:r['id'] as String,title:r['title'] as String,author:r['author'] as String,dynasty:r['dynasty'] as String,quote:r['quote'] as String)));
+          if(mounted)setState(()=>rows=widget.store.excerpts());
+        }));
+      });
+    },
+  ));
+}
