@@ -102,7 +102,7 @@ class Today extends StatelessWidget {
         store:store,
         openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row))),
         openSearch:(query)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FreeSeek(store:store,initialQuery:query,openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row)))))),
-      )))),
+      ))))),
     const SizedBox(height:20),
     FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FreeSeek(store:store,openPoem:(row)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Detail(store:store,row:row)))))),icon:const Icon(Icons.auto_awesome),label:const Text('自由寻诗 · AI')),
     const SizedBox(height:20),
