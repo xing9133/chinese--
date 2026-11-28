@@ -9,10 +9,14 @@ class PoetryStore {
 
   static Future<PoetryStore> open() async {
     final db = await openDatabase(p.join(await getDatabasesPath(), 'poetryatlas.db'),
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys=ON'),
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) await db.execute('CREATE TABLE daily_poem(day TEXT PRIMARY KEY, id TEXT NOT NULL REFERENCES source(id))');
+      },
       onCreate: (db, version) async {
         await db.execute('CREATE TABLE source(id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, dynasty TEXT NOT NULL, content TEXT NOT NULL)');
+        await db.execute('CREATE TABLE daily_poem(day TEXT PRIMARY KEY, id TEXT NOT NULL REFERENCES source(id))');
         await db.execute('CREATE INDEX source_title_author ON source(title,author)');
         await db.execute('CREATE TABLE favorites(id TEXT PRIMARY KEY REFERENCES source(id), note TEXT NOT NULL DEFAULT \'\', saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
       });
@@ -65,12 +69,20 @@ class PoetryStore {
   }
 
   Future<Map<String,Object?>?> daily() async {
-    final n = await count();
-    if (n==0) return null;
     final now = DateTime.now();
-    final day = DateTime.utc(now.year,now.month,now.day).difference(DateTime.utc(2000)).inDays;
-    final rows = await db.query('source',orderBy:'id',limit:1,offset:(day*7919)%n);
-    return rows.isEmpty ? null : rows.first;
+    final day = DateTime.utc(now.year,now.month,now.day);
+    final key=day.toIso8601String().substring(0,10);
+    return db.transaction((txn) async {
+      final existing=await txn.rawQuery('SELECT s.* FROM source s JOIN daily_poem d ON d.id=s.id WHERE d.day=?',[key]);
+      if(existing.isNotEmpty)return existing.first;
+      final n=Sqflite.firstIntValue(await txn.rawQuery('SELECT COUNT(*) FROM source'))??0;
+      if(n==0)return null;
+      final offset=(day.difference(DateTime.utc(2000)).inDays*7919)%n;
+      final rows=await txn.query('source',orderBy:'id',limit:1,offset:offset);
+      if(rows.isEmpty)return null;
+      await txn.insert('daily_poem',{'day':key,'id':rows.first['id']});
+      return rows.first;
+    });
   }
 
   Future<void> favorite(String id) async {
