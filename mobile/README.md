@@ -1,4 +1,4 @@
-# PoetryAtlas Android v0.7.0 — development preview
+# PoetryAtlas Android v0.8.0 — development preview
 
 Flutter 3.32.8 / JDK 17. Original Go backend and Python tools remain intact.
 
@@ -79,3 +79,21 @@ records 为新增摘句，links 可使用已有ID增加主题关联（格式为 
 全诗和摘句详情 → 普通话朗读：使用 flutter_tts 调用设备语音服务，语速可调整，可停止，应用进入后台时停止。离线取决于设备是否安装可离线的中文语音包，不调用诗词AI接口；系统语音服务自身可能联网。当前整篇朗读上限3000字符。CI生成manifest时加入Android TTS_SERVICE查询并保留Flutter最低SDK下限。语音输入仍待开发。
 
 新增 vision_input_test.dart，更新全诗数及全文匹配测试断言。此轮静态数据检查通过，Flutter测试、相册/相机、语音引擎、APK和真机交互均未实际验收；本地缺少Flutter/Dart且无法解析GitHub域名，连接器也不能确认推送触发的Actions结果。没有调用付费API。
+
+## V0.8：统一用量、语音输入、AI配文和内容建设工具
+
+我的 → AI用量与限额：默认每天20次，可设0–1000次（0禁用）。文本、图片、按需赏析、智能配文共用本机按设备日期计数；请求前事务预留一次，失败/未知请求也占额度；缓存命中及离线功能不占用。只保留功能、模型、日期、状态及服务商报告Token，不保存请求内容、图片或密钥。未报告Token显示未知；本地次数上限不是金额硬限制、不是云端账单，也不约束其他设备。旧版调用未纳入统计，个人备份暂不包含用量/限额。
+
+自由寻诗 → 普通话语音输入：speech_to_text 7.0.0 调用系统识别服务，主动授权麦克风，关闭蓝牙识别权限需求，最长请求30秒（系统可能更早结束）。识别结果填入文本框，需用户自行确认寻诗，不自动发送给诗词模型。系统语音服务可能联网。卡片页可选5种配文风格，单次最多800输出Token，返回最多3条现代文案；用户选择、编辑后复制，原句及出处从本地附加。普通卡片仍无需AI。
+
+精选库静态核验：100主题、314条独立摘句、890条去重主题关联、每主题5–22条、136首内置全文，其中197条摘句匹配内置全文。新增30条摘句均匹配现有完整诗词；没有新增完整作品或主题。文学关联及古籍版本仍待校勘。
+
+新增离线 Python 工具，基于真实 source 表扫描候选（内置30个主题词规则，可通过 --rules JSON 自定义）：
+```sh
+python -m poetryatlas.curate --db poetryatlas.db scan candidates.json --limit 40
+# 人工查看候选并将认可的记录 approved 改为 true；保存 reviewed.json
+python -m poetryatlas.curate --db poetryatlas.db build reviewed.json pack.json --pack-id reviewed-001
+``
+工具不调用API；只导出明确批准且元数据和连续摘句与原始库一致的记录。关键词筛选并不保证文学相关性；跨内容包的摘句语义去重仍待优化。导入须采用现有100主题名称。未在全量真实语料上运行，不能将候选数视为已新增内容。
+
+新增 usage_caption_test.dart 与 test_curate.py；更新 scene_pack_test.dart。只完成静态内容统计及源码提交，未执行完整 Flutter、Python 新测试或APK真机验收。当前环境缺少Flutter SDK，连接器不能直接启动工作流或获取push运行列表；请在Actions页面查看。未调用任何真实付费模型。
