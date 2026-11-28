@@ -8,6 +8,7 @@ import 'notes_panel.dart';
 import 'excerpt_page.dart';
 import 'journal_page.dart';
 import 'card_page.dart';
+import 'backup_page.dart';
 import 'profile_page.dart';
 
 Future<void> main() async {
@@ -77,9 +78,11 @@ class _HomeState extends State<Home> {
         ListTile(leading:const Icon(Icons.edit_note),title:const Text('诗词日记'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalPage(store:widget.store)))),
         ListTile(leading:const Icon(Icons.insights),title:const Text('文学偏好与推荐'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LiteraryProfile(store:widget.store)))),
         const Divider(),
+        ListTile(leading:const Icon(Icons.backup_outlined),title:const Text('个人数据备份与恢复'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>BackupPage(store:widget.store)))),
+        const Divider(),
         const Text('本地诗词库',style:TextStyle(fontSize:24)),
         const SizedBox(height:12),
-        FutureBuilder<int>(future:widget.store.count(),builder:(context,snapshot)=>Text('已导入：${snapshot.data ?? "—"} 首')),
+        FutureBuilder<int>(future:widget.store.count(),builder:(context,snapshot)=>Text('本地共有：${snapshot.data ?? "—"} 首')),
         const SizedBox(height:16),
         FilledButton.icon(onPressed:importing?null:importCorpus,icon:const Icon(Icons.download),label:Text(importing?'正在导入…':'导入诗词 JSONL')),
         OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings),label:const Text('AI接口设置')),
