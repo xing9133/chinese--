@@ -51,7 +51,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
       const SizedBox(height:12),
       const Text('本页为内置精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:poem))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
-      OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(poem:poem))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
+      OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(store:widget.store,poem:poem))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
       RecitationPanel(text:widget.quote),
       NotesPanel(store:widget.store,cacheKey:key,poem:poem),
     ]));
