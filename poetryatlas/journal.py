@@ -74,14 +74,11 @@ def recommendations(db,limit=10):
     p=profile(db)
     authors=[name for name,_ in p["authors"][:5]]
     if not authors: return []
-    marks=",".join("?" for _ in authors)
-    rows=db.execute(f"""SELECT s.id,s.title,s.author,s.dynasty,s.content
-         FROM source s WHERE s.author IN ({marks})
+    # Fetch bounded candidates per author to avoid one prolific author monopolizing the pool.
+    groups={a:db.execute("""SELECT s.id,s.title,s.author,s.dynasty,s.content
+         FROM source s WHERE s.author=?
          AND NOT EXISTS(SELECT 1 FROM personal_collection c WHERE c.poem_id=s.id)
-         ORDER BY s.id LIMIT ?""",(*authors,limit*10)).fetchall()
-    # Round robin among preferred authors; no psychological inference.
-    groups={a:[] for a in authors}
-    for r in rows: groups[r[2]].append(r)
+         ORDER BY s.id LIMIT ?""",(a,limit)).fetchall() for a in authors}
     result=[]
     while len(result)<limit and any(groups.values()):
         for author in authors:
