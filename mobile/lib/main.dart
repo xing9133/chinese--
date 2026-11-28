@@ -4,6 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'store.dart';
 import 'scene_browser.dart';
 import 'ai_pages.dart';
+import 'notes_panel.dart';
+import 'excerpt_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,7 +65,10 @@ class _HomeState extends State<Home> {
     final pages=<Widget>[
       Today(store:widget.store,onBrowse:()=>setState(()=>tab=1),onImport:importCorpus,importing:importing),
       Library(store:widget.store),
-      Library(store:widget.store,onlyFavorites:true),
+      Column(children:[
+        ListTile(leading:const Icon(Icons.bookmark_outline),title:const Text('我的名句收藏'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ExcerptFavorites(store:widget.store)))),
+        Expanded(child:Library(store:widget.store,onlyFavorites:true)),
+      ]),
       ListView(padding:const EdgeInsets.all(20),children:[
         const Text('本地诗词库',style:TextStyle(fontSize:24)),
         const SizedBox(height:12),
@@ -214,5 +219,10 @@ class _DetailState extends State<Detail>{
     Text('${field(widget.row,'dynasty')} · ${field(widget.row,'author')}',textAlign:TextAlign.center),
     const SizedBox(height:30),
     SelectableText(field(widget.row,'content'),textAlign:TextAlign.center,style:const TextStyle(fontSize:22,height:1.9)),
+    if(field(widget.row,'reason').isNotEmpty)...[
+      const SizedBox(height:20),const Text('AI寻诗推荐理由（未人工审核）'),Text(field(widget.row,'reason')),
+    ],
+    const SizedBox(height:20),
+    NotesPanel(store:widget.store,cacheKey:'poem:v1:$id',poem:{...widget.row,'scope':'full'}),
   ]));
 }
