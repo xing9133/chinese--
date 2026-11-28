@@ -9,6 +9,7 @@ import 'anthology.dart';
 import 'anthology_page.dart';
 import 'scene_browser.dart';
 import 'scene_pack.dart';
+import 'bundled_preset.dart';
 import 'scenes.dart';
 import 'ai_pages.dart';
 import 'notes_panel.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
     final store = await PoetryStore.open();
     await initializeScenePacks(store);
     await installAnthology(store);
+    await BundledPreset.install(store);
     runApp(PoetryApp(store: store));
   } catch (_) {
     runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('本地诗词库初始化失败，请重启应用。')))));
