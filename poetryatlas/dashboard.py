@@ -15,6 +15,7 @@ from .manual import import_batch
 from .cli import PROMPT
 from .review import records, change
 from .seek import seek
+from .collection import add as collect, edit as edit_collection, remove as remove_collection, entries as collection_entries
 
 def configuration(form):
     def get(k): return form[k][0]
@@ -98,7 +99,7 @@ def page(builder):
 <form method="post" action="/stop">{csrf}<button {'disabled' if not builder.active() else ''}>停止派发新请求</button></form></section>
 <section><h2>ChatGPT 人工模式</h2><form method="post" action="/export">{csrf}<label>导出首数 <input type="number" name="limit" min="1" max="200" value="30"></label><button>导出待处理批次</button></form>
 <form method="post" action="/import">{csrf}<textarea name="data" placeholder="粘贴模型返回的 JSON" required></textarea><button>导入并校验</button></form></section>
-<section><h2>智能寻诗</h2><a href="/seek">打开本地与AI寻诗</a></section>
+<section><h2>诗境</h2><a href="/seek">打开本地与AI寻诗</a> · <a href="/collection">我的诗词收藏</a></section>
 <section><h2>人工审核</h2><a href="/review">打开待审核诗词</a></section>
 <section><h2>最近请求记录</h2><table><tr><th>ID</th><th>日期</th><th>状态</th><th>请求首数</th><th>有效</th><th>预估费用</th><th>输入Token</th><th>输出Token</th><th>失败原因</th></tr>{tr}</table></section></html>"""
 
@@ -117,7 +118,7 @@ def review_page(builder):
 
 def seek_page(builder,result=None,query=""):
     esc=html.escape
-    parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗境 · 寻诗</title><style>body{max-width:800px;margin:25px auto;padding:16px;font:16px system-ui;color:#263d34} textarea{width:95%;height:100px} article{border-bottom:1px solid #ddd;padding:12px} pre{white-space:pre-wrap} button{padding:8px;margin:5px}</style><h1>诗境 · 智能寻诗</h1><a href="/">返回管理中心</a>']
+    parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗境 · 寻诗</title><style>body{max-width:800px;margin:25px auto;padding:16px;font:16px system-ui;color:#263d34} textarea{width:95%;height:100px} article{border-bottom:1px solid #ddd;padding:12px} pre{white-space:pre-wrap} button{padding:8px;margin:5px}</style><h1>诗境 · 智能寻诗</h1><a href="/">返回管理中心</a> · <a href="/collection">我的诗词收藏</a>']
     parts.append(f'<form method="post" action="/seek"><input type="hidden" name="csrf" value="{esc(builder.token)}"><p><textarea name="query" maxlength="2000" required placeholder="描述此时的场景与心情">{esc(query)}</textarea></p><p><label><input type="checkbox" name="confirm">允许将描述发送至已配置模型接口（单次可能收费，不计入构建预算）</label></p><button name="mode" value="local">本地寻诗</button><button name="mode" value="rerank">AI增强寻诗</button><button name="mode" value="global">AI全局寻诗</button></form>')
     if result is not None:
         parts.append(f'<p>模式：{esc(result["mode"])} · API调用：{"是" if result["api_called"] else "否"}</p>')
@@ -130,10 +131,26 @@ def seek_page(builder,result=None,query=""):
             if row.get("quote"): parts.append(f'<p>匹配原句：{esc(row["quote"])}</p><p>AI推荐理由（未人工审核）：{esc(row["reason"])}</p><p>已与本地语料核对</p>')
             if row.get("enrichment"):
                 parts.append(f'<p>释义（{esc(row.get("review_status") or "unreviewed")}）：{esc(row["enrichment"].get("translation",""))}</p>')
+            parts.append(f'<form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><input type="hidden" name="quote" value="{esc(row.get("quote",""))}"><button name="action" value="add">收藏这首诗</button></form>')
             parts.append("</article>")
         if result.get("unverified"): parts.append(f'<p>有 {len(result["unverified"])} 项未通过原文核验，未作为推荐展示。</p>')
         if result.get("usage"): parts.append("<p>接口报告用量："+esc(json.dumps(result["usage"],ensure_ascii=False))+"</p>")
     return "".join(parts)+"</html>"
+
+def collection_page(builder, query="",offset=0):
+    esc=html.escape
+    db=connect(builder.path)
+    try: rows=collection_entries(db,query,51,offset)
+    finally: db.close()
+    from urllib.parse import urlencode
+    parts=['<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>我的诗词收藏</title><style>body{max-width:800px;margin:24px auto;padding:16px;font:16px system-ui;color:#263d34}article{border-bottom:1px solid #ccc;padding:16px 0}pre{white-space:pre-wrap}textarea{width:95%}button{margin:6px;padding:8px}</style><h1>我的诗词收藏</h1><a href="/seek">继续寻诗</a> · <a href="/">管理中心</a><p>收藏与笔记仅存本机。不会自动保存你的寻诗心境。</p>']
+    parts.append(f'<form method="get" action="/collection"><input name="q" maxlength="200" value="{esc(query)}" placeholder="搜索诗词、分类、笔记"><button>搜索</button></form>')
+    if not rows: parts.append("<p>暂无收藏。</p>")
+    for row in rows[:50]:
+        parts.append(f'<article><h2>{esc(row["title"])} · {esc(row["author"])}</h2><pre>{esc(row["content"])}</pre><p>{esc(row["quote"])}</p><form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><label>分类 <input name="category" maxlength="60" value="{esc(row["category"])}"></label><p><textarea name="note" maxlength="2000" rows="4" placeholder="自愿记录此刻的感悟">{esc(row["note"])}</textarea></p><button name="action" value="edit">保存笔记</button><button name="action" value="remove">移除收藏</button></form></article>')
+    if offset: parts.append('<a href="/collection?'+esc(urlencode({"q":query,"offset":max(0,offset-50)}))+'">上一页</a> ')
+    if len(rows)>50: parts.append('<a href="/collection?'+esc(urlencode({"q":query,"offset":offset+50}))+'">下一页</a>')
+    return "".join(parts)
 
 def make_handler(builder, port):
     class Handler(BaseHTTPRequestHandler):
@@ -150,6 +167,13 @@ def make_handler(builder, port):
             self.end_headers(); self.wfile.write(data)
         def do_GET(self):
             if not self.valid_host(): return self.reply("Forbidden",403)
+            from urllib.parse import urlsplit
+            target=urlsplit(self.path)
+            if target.path=="/collection":
+                try:
+                    q=parse_qs(target.query,max_num_fields=5)
+                    return self.reply(collection_page(builder,q.get("q",[""])[0],int(q.get("offset",["0"])[0])))
+                except (ValueError,OverflowError): return self.reply("Invalid filter",400)
             if self.path=="/seek": return self.reply(seek_page(builder))
             if self.path=="/review": return self.reply(review_page(builder))
             if self.path!="/": return self.reply("Not found",404)
@@ -180,6 +204,16 @@ def make_handler(builder, port):
                         return self.reply("<p>接口请求失败（可能已计费）："+html.escape(type(exc).__name__)+"</p><a href=\"/seek\">返回</a>",502)
                     finally: db.close()
                     return self.reply(seek_page(builder,result,query))
+                elif self.path=="/collection":
+                    action=form["action"][0]; ident=form["id"][0]
+                    db=connect(builder.path)
+                    try:
+                        if action=="add": collect(db,ident,form.get("quote",[""])[0])
+                        elif action=="edit": edit_collection(db,ident,form.get("category",[""])[0],form.get("note",[""])[0])
+                        elif action=="remove": remove_collection(db,ident)
+                        else: raise ValueError("unknown action")
+                    finally: db.close()
+                    self.send_response(303); self.send_header("Location","/collection"); self.end_headers(); return
                 elif self.path=="/review":
                     with builder.lock:
                         if builder.active(): raise ValueError("请先停止 API 任务")
