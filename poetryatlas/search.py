@@ -26,6 +26,7 @@ def joined(*values):
 
 def rebuild(db):
     with db:
+        db.execute("BEGIN IMMEDIATE")
         db.execute("DROP TABLE IF EXISTS atlas_fts")
         db.execute("CREATE VIRTUAL TABLE atlas_fts USING fts5(id UNINDEXED, original,translation,scenes,emotion,theme,imagery)")
         rows=db.execute("SELECT s.id,s.title,s.author,s.content,e.payload,e.review_status FROM source s LEFT JOIN enrichment e ON s.id=e.id")
