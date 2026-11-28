@@ -54,6 +54,19 @@ class UpstreamCorpus {
     final rows=await db.rawQuery('SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_$s p LEFT JOIN authors_zh_$s a ON a.id=p.author_id LEFT JOIN dynasties_zh_$s d ON d.id=p.dynasty_id $where ORDER BY p.id LIMIT ? OFFSET ?',[if(q.isNotEmpty)...[q,q,q,q],limit,offset]);
     return rows.map(adapt).toList();
   }
+  static Future<Map<String,Object?>?> findExcerpt(Database db,String author,String needle,{String? title})async{
+    final matches=<Map<String,Object?>>{};
+    for(final s in ['hans','hant']){
+      final rows=await db.rawQuery('SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_$s p JOIN authors_zh_$s a ON a.id=p.author_id LEFT JOIN dynasties_zh_$s d ON d.id=p.dynasty_id WHERE a.name=? ${title==null?'':'AND p.title=?'}',[author,if(title!=null)title]);
+      for(final raw in rows){
+        final row=adapt(raw);
+        final norm=(row['content'] as String).replaceAll(RegExp(r'[\s\p{P}]',unicode:true),'');
+        if(norm.contains(needle))matches[row['id'] as String]=row;
+        if(matches.length>1)return null;
+      }
+    }
+    return matches.length==1?matches.values.single:null;
+  }
   static Future<List<Map<String,Object?>>> scan(Database db,List<String> terms,int after)async{
     if(terms.isEmpty)return [];
     final where=List.filled(terms.length,'instr(p.content,?)>0').join(' OR ');
