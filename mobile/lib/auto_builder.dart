@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'store.dart';
 import 'upstream_corpus.dart';
@@ -92,16 +93,18 @@ class AutoBuilder {
       await init();
       final all=await rules();
       await initDraft();
-      final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
       final exclusionMap=await exclusions();
-      final exclusionSignature={for(final e in exclusionMap.entries)e.key:e.value.toList()..sort()};
-      final hasPreset=(await store.db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='bundled_preset'")).isNotEmpty;
-      final presetRows=hasPreset?await store.db.rawQuery('SELECT b.topic,b.source_id,b.quote,s.author,s.title FROM bundled_preset b JOIN source s ON s.id=b.source_id ORDER BY b.topic,b.source_id'):<Map<String,Object?>>[];
-      final signature=jsonEncode([6,limit,threshold,exclusionSignature,presetRows,rerank==null?null:[FeaturedRerank.version,rerank.base,rerank.model],upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
+      final exclusionSignature={for(final e in exclusionMap.entries)e.key:(e.value.toList()..sort())};
+      // Draft writes only reference existing local rows. Any external additions
+      // invalidate a local-mode checkpoint; full mode uses immutable release metadata.
+      final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
+      final upstreamPath=upstream==null?null:await UpstreamCorpus.path();
+      final signature=sha256.convert(utf8.encode(jsonEncode([7,limit,threshold,exclusionSignature,rerank==null?null:[FeaturedRerank.version,rerank.base,rerank.model],upstreamPath==null?sourceState:[UpstreamCorpus.tag,await File(upstreamPath).length(),await File(upstreamPath+'.sha256').readAsString()],all]))).toString();
       final checkpoint=await store.db.query('auto_checkpoint',where:'id=1');
       var done=0;
-      if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature){
-        done=checkpoint.single['done'] as int;
+      final storedDone=checkpoint.isEmpty?null:checkpoint.single['done'];
+      if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature&&storedDone is int&&storedDone>=0&&storedDone<=all.length){
+        done=storedDone;
       }else{
         await store.db.transaction((txn)async{
           await txn.delete('auto_draft');await txn.delete('auto_checkpoint');
@@ -113,11 +116,7 @@ class AutoBuilder {
       for(final entry in all.entries.skip(done)){
         if(cancelled)throw BuildCancelled();
         final terms=entry.value.where((w)=>w.runes.length>=2).toSet().toList();
-        final excludedWorks=<String>{};
-        final excludedQuotes=<String>{};
-        String workIdentity(String author,String title)=>jsonEncode([author.trim(),title.trim()]);
-        for(final group in sceneGroups){for(final scene in group.scenes){if(scene.name!=entry.key)continue;for(final id in scene.ids){final p=classics[id];if(p==null)continue;excludedWorks.add(workIdentity(p.author,p.title));excludedQuotes.add(PoetryStore.normalized(p.quote));}}}
-        for(final row in presetRows.where((r)=>r['topic']==entry.key)){excludedWorks.add(workIdentity(row['author'] as String,row['title'] as String));excludedQuotes.add(PoetryStore.normalized(row['quote'] as String));}
+        final excluded=exclusionMap[entry.key]??<String>{};
         final pool=<Map<String,Object?>>[];
         String last='';
         int upstreamLast=0;
@@ -131,12 +130,12 @@ class AutoBuilder {
             last=rows.last['id'] as String;
             if(upstream!=null)upstreamLast=rows.last['upstream_id'] as int;
             for(final row in rows){
-              if(excludedWorks.contains(workIdentity(row['author'] as String,row['title'] as String)))continue;
+              if(excluded.contains('w:'+workIdentity(row['author'] as String,row['title'] as String)))continue;
               final body=row['content'] as String;
               String best='';int bestScore=0;
               for(final m in RegExp(r'[^。！？；\n]+[。！？；]?').allMatches(body)){
                 final q=m.group(0)!.trim();
-                if(excludedQuotes.contains(PoetryStore.normalized(q)))continue;
+                if(excluded.contains('q:'+PoetryStore.normalized(q)))continue;
                 final s=score(q,terms,classic:row['classic']==1);
                 if(s>bestScore){best=q;bestScore=s;}
               }
@@ -174,7 +173,10 @@ class AutoBuilder {
         progress(++done,all.length,output.length);
       }
       if(cancelled)throw BuildCancelled();
-      if(output.isEmpty)throw StateError('无合格结果，保留旧库');
+      if(output.isEmpty){
+        await store.db.transaction((txn)async{await txn.delete('auto_checkpoint');await txn.delete('auto_draft');});
+        throw StateError('无合格结果，保留旧库；可调整参数重新构建');
+      }
       await store.db.transaction((txn)async{
         await txn.delete('auto_scenes');
         await txn.execute('INSERT INTO auto_scenes(topic,source_id,quote,score) SELECT topic,source_id,quote,score FROM auto_draft');
