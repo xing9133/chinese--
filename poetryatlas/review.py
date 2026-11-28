@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from .storage import connect, validate
+from .search import refresh_one
 
 def init(db):
     db.execute("""CREATE TABLE IF NOT EXISTS review_history(
@@ -27,6 +28,8 @@ def change(db, ident, action, payload=None):
     init(db)
     db.execute("BEGIN IMMEDIATE")
     try:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='appreciation_inflight'").fetchone() and db.execute("SELECT 1 FROM appreciation_inflight WHERE poem_id=?",(ident,)).fetchone():
+            raise ValueError("appreciation is in progress")
         row=db.execute("SELECT s.id,s.dynasty,s.author,s.title,s.content,e.payload,e.model,e.prompt_version,e.review_status FROM source s JOIN enrichment e ON s.id=e.id WHERE s.id=?",(ident,)).fetchone()
         if row is None: raise ValueError("unknown enrichment")
         if action=="edit":
@@ -37,6 +40,10 @@ def change(db, ident, action, payload=None):
         if action=="requeue": db.execute("DELETE FROM enrichment WHERE id=?",(ident,))
         elif action=="edit": db.execute("UPDATE enrichment SET payload=?,review_status='unreviewed' WHERE id=?",(json.dumps(clean,ensure_ascii=False),ident))
         else: db.execute("UPDATE enrichment SET review_status=? WHERE id=?",(action,ident))
+        if action in ("edit","rejected","requeue") and db.execute("SELECT 1 FROM sqlite_master WHERE name='appreciation_invalidation'").fetchone():
+            seq=db.execute("SELECT COALESCE(MAX(seq),0) FROM appreciation_cache WHERE poem_id=?",(ident,)).fetchone()[0]
+            db.execute("INSERT INTO appreciation_invalidation VALUES(?,?) ON CONFLICT(poem_id) DO UPDATE SET through_seq=MAX(through_seq,excluded.through_seq)",(ident,seq))
+        refresh_one(db,ident)
         db.commit()
     except BaseException:
         db.rollback(); raise
