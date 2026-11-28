@@ -105,3 +105,17 @@ python -m poetryatlas.curate --db poetryatlas.db build reviewed.json pack.json -
 精选包支持可选 groups 字段，例如 "groups":[{"name":"新增分类","topics":["新增情境"]}]，records/links 必须为每个新增主题提供至少一个摘句。已有分类和主题名称不可覆盖。按作者、题名、去标点空白的摘句识别重复记录，请用原ID追加 links。旧包如果与新版内置内容发生冲突，保留原始本地数据并提示未加载；个人收藏不删除。首页显示实际分类和内容数，支持分类快捷入口；主题页分别显示摘句数和不同作者+题名作品数。
 
 修复内置全文匹配对空白、过短摘句的检查，并复核实际数据库原文。Android CI 使用 XML 解析合并已有 queries 和权限声明，避免重复添加节点。仍使用原有 Flutter 版本和 debug APK 流程。已更新目录及种子测试断言，新增空主题和归一化重复校验测试；尚无可确认的 Flutter test、APK编译或真机结果。环境无 Flutter/Dart，GitHub DNS 解析失败。请在 Actions 启用 fork 工作流并手动运行，获取真实构建日志后再修复运行问题。未调用付费API。
+
+## V1.0.0-rc.1：真实语料和经典选本
+
+新增四个 anthology JSON asset，实际读取 palemoky/chinese-poetry fix-typo 分支55个唐诗文件、54314条上游记录，选取带唐诗三百首或水墨唐诗标签的425条记录，按原文指纹去重为424条。标签去重数分别362和172，两选本存在交集。加上172条旧种子，静态指纹联合计数596条；繁简、题名和异文版本可能属于同一文学作品。各条保留上游文件、blob SHA及ID；原字形不转换，选本未逐条人工校勘。首页→经典选本按标签筛选、原字形检索、分页阅读，内置资产首次启动合并安装。简体查询可能漏掉繁体文本。上游 MIT 声明随包附带。
+
+新增 poetryatlas/corpus.py，明确支持全唐诗/poet.tang.*.json、全唐诗/poet.song.*.json、宋词/ci.song.*.json 三种已核实结构；不声称包含全部历史时期的约34万首。保留上游文件哈希、行号、标签和版本。原始语料构建：
+```sh
+ git submodule update --init --recursive
+ python -m poetryatlas.corpus --db corpus.db import poetry-data
+ python -m poetryatlas.corpus --db corpus.db export poetryatlas-corpus.jsonl
+```
+Actions → PoetryAtlas Corpus Export → Run workflow，max_files=0构建全部支持的文件，下载产物解压后在APP本地诗词库导入JSONL。实际CI尚未运行确认。Python corpus两项专项测试在本地执行通过，源码和测试blob哈希与仓库匹配；不是全量构建验收。
+
+新增 scene_rules.json，150个主题全部有候选规则（包含常见繁简关键词）；curate scan 默认使用该规则，按匹配词长度等启发式评分、优先作者多样性，输出待人工审核记录，不自动发布。审核后 build 可增加 --originals selected.jsonl 导出对应原文；精选包仍需先排除与已有内容的冲突，使用已有ID追加链接。原有150主题367条摘句1250关联未改变；尚未在全量语料执行候选筛选和人工审核，不能将新选本视为新主题精选。尚未执行Flutter测试或生成可确认APK，RC不是正式发布。没有调用付费API。
