@@ -1,4 +1,4 @@
-# PoetryAtlas Android v0.8.0 — development preview
+# PoetryAtlas Android v0.9.0 — development preview
 
 Flutter 3.32.8 / JDK 17. Original Go backend and Python tools remain intact.
 
@@ -21,7 +21,7 @@ From the Python builder, after importing genuine poems into poetryatlas.db:
 ```sh
 python -m poetryatlas.export_mobile --db poetryatlas.db poetry-source.jsonl
 ```
-Copy poetry-source.jsonl to the phone, open 诗境 → 我的 → 导入诗词 JSONL and choose the file. Source-only export contains ID/title/author/dynasty/content; no keys, personal journal, favorites or AI notes. Mobile import uses one transaction, reads lines incrementally and ignores already-known IDs. The file must originate from a trusted corpus; field validation does not establish literary authenticity. The initial source table contains 136 bundled classical works; the larger corpus still requires import. The separate curated scene catalog is available before import and is not counted as corpus records. Full corpus data acquisition and large-device import performance still need validation.
+Copy poetry-source.jsonl to the phone, open 诗境 → 我的 → 导入诗词 JSONL and choose the file. Source-only export contains ID/title/author/dynasty/content; no keys, personal journal, favorites or AI notes. Mobile import uses one transaction, reads lines incrementally and ignores already-known IDs. The file must originate from a trusted corpus; field validation does not establish literary authenticity. The initial source table contains 172 bundled classical works; the larger corpus still requires import. The separate curated scene catalog is available before import and is not counted as corpus records. Full corpus data acquisition and large-device import performance still need validation.
 
 ## Current scope
 Home, persisted daily poem, original-text exact substring lookup, paging, poem details, clipboard and favorites. Data persists in app-local SQLite. This is not a BGE-M3 semantic search client. Custom HTTPS provider settings and explicit AI global seeking are implemented in source. On-demand poem and excerpt notes are implemented in source; journal UI and PNG export are implemented in source; image search and speech are not yet implemented. CI scaffold disables Android backup and cleartext traffic. Scene browsing and local search require no network or API fee. AI seeking is opt-in and may incur a charge. No release APK or device test is claimed.
@@ -97,3 +97,11 @@ python -m poetryatlas.curate --db poetryatlas.db build reviewed.json pack.json -
 工具不调用API；只导出明确批准且元数据和连续摘句与原始库一致的记录。关键词筛选并不保证文学相关性；跨内容包的摘句语义去重仍待优化。导入须采用现有100主题名称。未在全量真实语料上运行，不能将候选数视为已新增内容。
 
 新增 usage_caption_test.dart 与 test_curate.py；更新 scene_pack_test.dart。只完成静态内容统计及源码提交，未执行完整 Flutter、Python 新测试或APK真机验收。当前环境缺少Flutter SDK，连接器不能直接启动工作流或获取push运行列表；请在Actions页面查看。未调用任何真实付费模型。
+
+## V0.9：150情境、精选库质量及编译准备
+
+本轮静态目录检查：15类、150个主题、367条不同摘句、1250条去重主题关联、245种作者+题名组合、每主题4–25条摘句且至少3种作者+题名组合。内置完整诗词172首，287条摘句与内置全文的作者、题名及去标点空白原句匹配。较V0.8新增50主题、53条摘句、360条主题关联和36首全文。此为结构和文本匹配检查，不是古籍版本校勘；文学关联仍为编辑初稿。
+
+精选包支持可选 groups 字段，例如 "groups":[{"name":"新增分类","topics":["新增情境"]}]，records/links 必须为每个新增主题提供至少一个摘句。已有分类和主题名称不可覆盖。按作者、题名、去标点空白的摘句识别重复记录，请用原ID追加 links。旧包如果与新版内置内容发生冲突，保留原始本地数据并提示未加载；个人收藏不删除。首页显示实际分类和内容数，支持分类快捷入口；主题页分别显示摘句数和不同作者+题名作品数。
+
+修复内置全文匹配对空白、过短摘句的检查，并复核实际数据库原文。Android CI 使用 XML 解析合并已有 queries 和权限声明，避免重复添加节点。仍使用原有 Flutter 版本和 debug APK 流程。已更新目录及种子测试断言，新增空主题和归一化重复校验测试；尚无可确认的 Flutter test、APK编译或真机结果。环境无 Flutter/Dart，GitHub DNS 解析失败。请在 Actions 启用 fork 工作流并手动运行，获取真实构建日志后再修复运行问题。未调用付费API。
