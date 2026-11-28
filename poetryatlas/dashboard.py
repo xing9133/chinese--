@@ -154,6 +154,9 @@ def collection_page(builder, query="",offset=0):
 
 def make_handler(builder, port):
     class Handler(BaseHTTPRequestHandler):
+        def log_request(self, code="-", size="-"):
+            # Never include search filters or query strings in server access logs.
+            self.log_message("%s %s %s", self.command, str(code), str(size))
         def valid_host(self):
             return self.headers.get("Host") in (f"127.0.0.1:{port}",f"localhost:{port}")
         def reply(self,body,status=200,kind="text/html; charset=utf-8",download=False):
