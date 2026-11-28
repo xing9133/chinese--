@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'ai.dart';
+import 'ai_usage.dart';
 import 'ai_pages.dart';
 import 'store.dart';
 
@@ -71,7 +72,8 @@ class _VisionPageState extends State<VisionPage>{
       if(yes!=true||!mounted)return;
       final result=await seekAI(widget.store,config,input,imageDataUrl:'data:image/png;base64,${base64Encode(data)}');
       if(mounted)setState((){rows=result.rows;status='核验通过 ${rows.length} 条 · 未核验 ${result.rejected} 条 · Token ${result.usage['total_tokens']??'未报告'}';});
-    }catch(_){if(mounted)setState(()=>status='图片寻诗失败，请检查接口；若已发送请求，可能已计费。');}
+    }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI请求上限');}
+    catch(_){if(mounted)setState(()=>status='图片寻诗失败，请检查接口；若已发送请求，可能已计费。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('以图寻诗'),actions:[
