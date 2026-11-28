@@ -14,6 +14,7 @@ from .runner import ledger, run
 from .manual import import_batch
 from .cli import PROMPT
 from .review import records, change
+from .seek import seek
 
 def configuration(form):
     def get(k): return form[k][0]
@@ -97,6 +98,7 @@ def page(builder):
 <form method="post" action="/stop">{csrf}<button {'disabled' if not builder.active() else ''}>停止派发新请求</button></form></section>
 <section><h2>ChatGPT 人工模式</h2><form method="post" action="/export">{csrf}<label>导出首数 <input type="number" name="limit" min="1" max="200" value="30"></label><button>导出待处理批次</button></form>
 <form method="post" action="/import">{csrf}<textarea name="data" placeholder="粘贴模型返回的 JSON" required></textarea><button>导入并校验</button></form></section>
+<section><h2>智能寻诗</h2><a href="/seek">打开本地与AI寻诗</a></section>
 <section><h2>人工审核</h2><a href="/review">打开待审核诗词</a></section>
 <section><h2>最近请求记录</h2><table><tr><th>ID</th><th>日期</th><th>状态</th><th>请求首数</th><th>有效</th><th>预估费用</th><th>输入Token</th><th>输出Token</th><th>失败原因</th></tr>{tr}</table></section></html>"""
 
@@ -113,6 +115,26 @@ def review_page(builder):
         parts.append(f'<hr><h2>{esc(row["title"])} · {esc(row["author"])}</h2><pre style="white-space:pre-wrap">{esc(row["content"])}</pre><p>来源模型：{esc(row["model"])}</p><form method="post" action="/review"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{ident}"><textarea name="payload" rows="14" style="width:95%">{payload}</textarea><p><button name="action" value="edit">保存修改</button> <button name="action" value="approved">批准已保存版本</button> <button name="action" value="rejected">拒绝</button> <button name="action" value="requeue">归档并重新排队</button></p></form>')
     return "".join(parts)
 
+def seek_page(builder,result=None,query=""):
+    esc=html.escape
+    parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗境 · 寻诗</title><style>body{max-width:800px;margin:25px auto;padding:16px;font:16px system-ui;color:#263d34} textarea{width:95%;height:100px} article{border-bottom:1px solid #ddd;padding:12px} pre{white-space:pre-wrap} button{padding:8px;margin:5px}</style><h1>诗境 · 智能寻诗</h1><a href="/">返回管理中心</a>']
+    parts.append(f'<form method="post" action="/seek"><input type="hidden" name="csrf" value="{esc(builder.token)}"><p><textarea name="query" maxlength="2000" required placeholder="描述此时的场景与心情">{esc(query)}</textarea></p><p><label><input type="checkbox" name="confirm">允许将描述发送至已配置模型接口（单次可能收费，不计入构建预算）</label></p><button name="mode" value="local">本地寻诗</button><button name="mode" value="rerank">AI增强寻诗</button><button name="mode" value="global">AI全局寻诗</button></form>')
+    if result is not None:
+        parts.append(f'<p>模式：{esc(result["mode"])} · API调用：{"是" if result["api_called"] else "否"}</p>')
+        status=result.get("status","")
+        if status=="confirmation_required": parts.append("<p>请确认联网及可能产生的费用，再选择AI寻诗。</p>")
+        if status=="no_candidates_try_global": parts.append("<p>没有本地候选，可以尝试AI全局寻诗。</p>")
+        if not result["results"]: parts.append("<p>暂无已匹配结果。请确认已导入诗词及建立本地索引。</p>")
+        for row in result["results"]:
+            parts.append(f'<article><h2>{esc(row["title"])} · {esc(row["author"])}</h2><pre>{esc(row["content"])}</pre>')
+            if row.get("quote"): parts.append(f'<p>匹配原句：{esc(row["quote"])}</p><p>AI推荐理由（未人工审核）：{esc(row["reason"])}</p><p>已与本地语料核对</p>')
+            if row.get("enrichment"):
+                parts.append(f'<p>释义（{esc(row.get("review_status") or "unreviewed")}）：{esc(row["enrichment"].get("translation",""))}</p>')
+            parts.append("</article>")
+        if result.get("unverified"): parts.append(f'<p>有 {len(result["unverified"])} 项未通过原文核验，未作为推荐展示。</p>')
+        if result.get("usage"): parts.append("<p>接口报告用量："+esc(json.dumps(result["usage"],ensure_ascii=False))+"</p>")
+    return "".join(parts)+"</html>"
+
 def make_handler(builder, port):
     class Handler(BaseHTTPRequestHandler):
         def valid_host(self):
@@ -128,6 +150,7 @@ def make_handler(builder, port):
             self.end_headers(); self.wfile.write(data)
         def do_GET(self):
             if not self.valid_host(): return self.reply("Forbidden",403)
+            if self.path=="/seek": return self.reply(seek_page(builder))
             if self.path=="/review": return self.reply(review_page(builder))
             if self.path!="/": return self.reply("Not found",404)
             self.reply(page(builder))
@@ -146,6 +169,17 @@ def make_handler(builder, port):
                     builder.start(configuration(form))
                 elif self.path=="/stop":
                     builder.stop.set()
+                elif self.path=="/seek":
+                    mode=form["mode"][0]; query=form["query"][0]
+                    execute=form.get("confirm")==["on"] and mode!="local"
+                    provider=tuple(os.environ[k] for k in ("POETRY_API_BASE","POETRY_API_MODEL","POETRY_API_KEY")) if execute else None
+                    db=connect(builder.path)
+                    try:
+                        result=seek(db,query,mode,execute=execute,provider=provider)
+                    except (OSError,TimeoutError) as exc:
+                        return self.reply("<p>接口请求失败（可能已计费）："+html.escape(type(exc).__name__)+"</p><a href=\"/seek\">返回</a>",502)
+                    finally: db.close()
+                    return self.reply(seek_page(builder,result,query))
                 elif self.path=="/review":
                     with builder.lock:
                         if builder.active(): raise ValueError("请先停止 API 任务")
