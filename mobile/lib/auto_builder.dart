@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'store.dart';
 import 'upstream_corpus.dart';
 import 'poem_editions.dart';
+import 'featured_rerank.dart';
+import 'ai.dart';
 import 'package:sqflite/sqflite.dart';
 
 class BuildCancelled implements Exception {}
@@ -32,7 +34,7 @@ class AutoBuilder {
     final longest=terms.map((w)=>w.runes.length).reduce((a,b)=>a>b?a:b);
     return (35+(longest*7).clamp(0,25).toInt()+((terms.length-1)*8).clamp(0,15).toInt()+(classic?10:0)+(n>=8&&n<=40?8:0)+(RegExp(r'[。！？]$').hasMatch(quote)?7:0)).clamp(0,100).toInt();
   }
-  Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress,bool useFull=true})async{
+  Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress,bool useFull=true,ProviderConfig? rerank})async{
     if(running)throw StateError('正在构建');
     if(limit<20||limit>100||threshold<50||threshold>100)throw const FormatException('参数无效');
     running=true;cancelled=false;
@@ -43,7 +45,7 @@ class AutoBuilder {
       final all=await rules();
       await initDraft();
       final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
-      final signature=jsonEncode([3,limit,threshold,upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
+      final signature=jsonEncode([4,limit,threshold,rerank==null?null:[FeaturedRerank.version,rerank.base,rerank.model],upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
       final checkpoint=await store.db.query('auto_checkpoint',where:'id=1');
       var done=0;
       if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature){
@@ -86,9 +88,11 @@ class AutoBuilder {
             await Future<void>.delayed(Duration.zero);
           }
         }
+        final candidates=rerank==null?pool:await FeaturedRerank.rank(store,rerank,entry.key,pool.take(FeaturedRerank.batchSize).toList());
+        if(cancelled)throw BuildCancelled();
         final authors=<String,int>{},seen=<String>{},works=<String>{};
         int added=0;
-        for(final row in pool){
+        for(final row in candidates){
           final author=row['author'] as String;
           final quote=PoetryStore.normalized(row['quote'] as String);
           final work=PoemEdition.workKey(author,row['title'] as String,row['content'] as String);
