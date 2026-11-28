@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'seed_poems.dart';
+import 'poem_editions.dart';
 
 /// Read-only upstream corpus; personal data stays in the existing local DB.
 class UpstreamCorpus {
@@ -50,8 +51,12 @@ class UpstreamCorpus {
     if(query.length>300||offset<0||limit<1||limit>500)throw const FormatException('搜索参数无效');
     final s=traditional?'hant':'hans';
     final q=query.trim();
-    final where=q.isEmpty?'':'WHERE instr(p.title,?)>0 OR instr(p.content,?)>0 OR instr(a.name,?)>0 OR instr(d.name,?)>0';
-    final rows=await db.rawQuery('SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_$s p LEFT JOIN authors_zh_$s a ON a.id=p.author_id LEFT JOIN dynasties_zh_$s d ON d.id=p.dynasty_id $where ORDER BY p.id LIMIT ? OFFSET ?',[if(q.isNotEmpty)...[q,q,q,q],limit,offset]);
+    final aliases=traditional? <String>[q]:PoemEdition.searchTerms(q);
+    final extra=aliases.skip(1).toList();
+    final aliasClause=extra.isEmpty?'':" OR (a.name='李白' AND p.title IN ("+List.filled(extra.length,'?').join(',')+"))";
+    final where=q.isEmpty?'':'WHERE (instr(p.title,?)>0 OR instr(p.content,?)>0 OR instr(a.name,?)>0 OR instr(d.name,?)>0$aliasClause)';
+    final rank=q.isEmpty?'p.id':'(CASE WHEN p.title=? THEN 100 ELSE 0 END + CASE WHEN instr(p.title,?)>0 THEN 25 ELSE 0 END + CASE WHEN a.name=? THEN 20 ELSE 0 END + CASE WHEN instr(p.content,?)>0 THEN 10 ELSE 0 END + CASE WHEN p.anthology>0 THEN 5 ELSE 0 END) DESC,p.id';
+    final rows=await db.rawQuery('SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_$s p LEFT JOIN authors_zh_$s a ON a.id=p.author_id LEFT JOIN dynasties_zh_$s d ON d.id=p.dynasty_id $where ORDER BY $rank LIMIT ? OFFSET ?',[if(q.isNotEmpty)...[q,q,q,q,...extra,q,q,q,q],limit,offset]);
     return rows.map(adapt).toList();
   }
   static Future<Map<String,Object?>?> findExcerpt(Database db,String author,String needle,{String? title})async{
