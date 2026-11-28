@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'scenes.dart';
 import 'store.dart';
+import 'excerpt_page.dart';
 
 class SceneBrowser extends StatefulWidget {
   const SceneBrowser({super.key,required this.store,required this.openPoem,required this.openSearch});
@@ -58,6 +59,10 @@ class SceneDetail extends StatelessWidget{
         const SizedBox(height:12),
         Text('${classics[id]!.dynasty} · ${classics[id]!.author}《${classics[id]!.title}》',textAlign:TextAlign.center),
         Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+          TextButton.icon(onPressed:(){
+            final p=classics[id]!;
+            Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ExcerptPage(store:store,id:id,title:p.title,author:p.author,dynasty:p.dynasty,quote:p.quote)));
+          },icon:const Icon(Icons.favorite_border),label:const Text('详情 · 收藏 · 赏析')),
           TextButton.icon(onPressed:()async{
             final p=classics[id]!;
             await Clipboard.setData(ClipboardData(text:'${p.quote}\n——${p.author}《${p.title}》'));
@@ -66,7 +71,7 @@ class SceneDetail extends StatelessWidget{
           TextButton.icon(onPressed:()async{
             final p=classics[id]!;
             try{
-              final row=await store.findExcerpt(p.author,p.quote);
+              final row=await store.findExcerpt(p.author,p.quote,title:p.title)??await store.findExcerpt(p.author,p.quote);
               if(!context.mounted)return;
               if(row!=null){openPoem(row);}
               else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('本地全诗库尚无唯一匹配，请先导入诗词库。')));}
