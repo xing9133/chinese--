@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'store.dart';
+import 'upstream_corpus.dart';
+import 'package:sqflite/sqflite.dart';
 
 class BuildCancelled implements Exception {}
 class AutoBuilder {
@@ -29,16 +31,18 @@ class AutoBuilder {
     final longest=terms.map((w)=>w.runes.length).reduce((a,b)=>a>b?a:b);
     return (35+(longest*7).clamp(0,25).toInt()+((terms.length-1)*8).clamp(0,15).toInt()+(classic?10:0)+(n>=8&&n<=40?8:0)+(RegExp(r'[。！？]$').hasMatch(quote)?7:0)).clamp(0,100).toInt();
   }
-  Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress})async{
+  Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress,bool useFull=true})async{
     if(running)throw StateError('正在构建');
     if(limit<20||limit>100||threshold<50||threshold>100)throw const FormatException('参数无效');
     running=true;cancelled=false;
+    Database? upstream;
     try{
+      if(useFull){upstream=await UpstreamCorpus.open();if(upstream==null)throw StateError('请先安装完整诗库');}
       await init();
       final all=await rules();
       await initDraft();
       final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
-      final signature=jsonEncode([1,limit,threshold,sourceState,all]);
+      final signature=jsonEncode([2,limit,threshold,upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
       final checkpoint=await store.db.query('auto_checkpoint',where:'id=1');
       var done=0;
       if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature){
@@ -56,13 +60,16 @@ class AutoBuilder {
         final terms=entry.value.where((w)=>w.runes.length>=2).toSet().toList();
         final pool=<Map<String,Object?>>[];
         String last='';
+        int upstreamLast=0;
+        final selected=<Map<String,Object?>>[];
         if(terms.isNotEmpty){
           final clause=List.filled(terms.length,'instr(content,?)>0').join(' OR ');
           while(true){
             if(cancelled)throw BuildCancelled();
-            final rows=await store.db.rawQuery('SELECT id,author,title,content,EXISTS(SELECT 1 FROM anthology_origin a WHERE a.id=source.id) AS classic FROM source WHERE id>? AND ($clause) ORDER BY id LIMIT 300',[last,...terms]);
+            final rows=upstream!=null?await UpstreamCorpus.scan(upstream,terms,upstreamLast):await store.db.rawQuery('SELECT id,author,title,dynasty,content,EXISTS(SELECT 1 FROM anthology_origin a WHERE a.id=source.id) AS classic FROM source WHERE id>? AND ($clause) ORDER BY id LIMIT 300',[last,...terms]);
             if(rows.isEmpty)break;
             last=rows.last['id'] as String;
+            if(upstream!=null)upstreamLast=rows.last['upstream_id'] as int;
             for(final row in rows){
               final body=row['content'] as String;
               String best='';int bestScore=0;
@@ -71,7 +78,7 @@ class AutoBuilder {
                 final s=score(q,terms,classic:row['classic']==1);
                 if(s>bestScore){best=q;bestScore=s;}
               }
-              if(bestScore>=threshold)pool.add({'topic':entry.key,'source_id':row['id'],'quote':best,'score':bestScore,'author':row['author'],'title':row['title']});
+              if(bestScore>=threshold)pool.add({'topic':entry.key,'source_id':row['id'],'quote':best,'score':bestScore,'author':row['author'],'title':row['title'],'dynasty':row['dynasty'],'content':body});
             }
             pool.sort((a,b){final s=(b['score'] as int).compareTo(a['score'] as int);return s!=0?s:(a['source_id'] as String).compareTo(b['source_id'] as String);});
             if(pool.length>limit*8)pool.removeRange(limit*8,pool.length);
@@ -83,15 +90,19 @@ class AutoBuilder {
         for(final row in pool){
           final author=row['author'] as String;
           final quote=PoetryStore.normalized(row['quote'] as String);
-          final work=jsonEncode([author,row['title'],quote]);
+          final work=jsonEncode([author,row['title'],PoetryStore.normalized(row['content'] as String)]);
           if((authors[author]??0)>=(limit~/5)||seen.contains(quote)||works.contains(work))continue;
           seen.add(quote);works.add(work);authors[author]=(authors[author]??0)+1;
+          selected.add(row);
           output.add({for(final key in ['topic','source_id','quote','score'])key:row[key]});
           if(++added>=limit)break;
         }
         if(cancelled)throw BuildCancelled();
         await store.db.transaction((txn)async{
           final batch=txn.batch();
+          for(final row in selected){
+            batch.insert('source',{'id':row['source_id'],for(final key in ['author','title','dynasty','content'])key:row[key]},conflictAlgorithm:ConflictAlgorithm.ignore);
+          }
           for(final row in output.where((r)=>r['topic']==entry.key))batch.insert('auto_draft',row);
           await batch.commit(noResult:true);
           await txn.update('auto_checkpoint',{'done':done+1},where:'id=1');
@@ -100,10 +111,13 @@ class AutoBuilder {
       }
       if(cancelled)throw BuildCancelled();
       if(output.isEmpty)throw StateError('无合格结果，保留旧库');
-      await replace(output);
-      await store.db.transaction((txn)async{await txn.delete('auto_checkpoint');await txn.delete('auto_draft');});
+      await store.db.transaction((txn)async{
+        await txn.delete('auto_scenes');
+        await txn.execute('INSERT INTO auto_scenes(topic,source_id,quote,score) SELECT topic,source_id,quote,score FROM auto_draft');
+        await txn.delete('auto_checkpoint');await txn.delete('auto_draft');
+      });
       return output.length;
-    }finally{running=false;}
+    }finally{try{await upstream?.close();}finally{running=false;}}
   }
   Future<void> replace(List<Map<String,Object?>> rows)async{
     await store.db.transaction((txn)async{
