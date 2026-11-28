@@ -70,6 +70,26 @@ def compile_pack(db, rows, records, topics, pack_id):
         raise ValueError("pack exceeds Android limit; split review")
     return pack,originals,seen
 
+def review_html(rows):
+    # Standalone review page; no external scripts or network requests.
+    data=json.dumps(rows,ensure_ascii=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    return """<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗境精选审核</title>
+<style>body{font:16px system-ui;max-width:1000px;margin:24px auto;padding:12px;color:#293d33}header{position:sticky;top:0;background:#f5f4eb;padding:12px}article{border-bottom:1px solid #ccc;padding:12px}button,select,input{font:inherit;margin:4px;padding:6px}small{color:#666}p{white-space:pre-wrap}</style>
+<header><h2>诗境 · 候选诗词审核</h2><p>逐条核对主题与原文；默认全部未批准。关闭页面前请导出审核记录。</p><select id="topic"></select><button id="prev">上一页</button><button id="next">下一页</button><button id="save">导出 reviewed.json</button><div id="status"></div></header><main id="list"></main>
+<script id="data" type="application/json">"""+data+"""</script>
+<script>
+const rows=JSON.parse(document.getElementById('data').textContent);
+const topic=document.getElementById('topic'),list=document.getElementById('list'),status=document.getElementById('status');
+let page=0;
+for(const name of new Set(rows.map(r=>r.topic))){const o=document.createElement('option');o.value=name;o.textContent=name;topic.append(o)}
+function render(){list.replaceChildren();const items=rows.filter(r=>r.topic===topic.value);page=Math.max(0,Math.min(page,Math.ceil(items.length/20)-1));for(const r of items.slice(page*20,page*20+20)){
+const a=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),meta=document.createElement('small'),label=document.createElement('label'),check=document.createElement('input');
+h.textContent=r.author+'《'+r.title+'》';p.textContent=r.quote;meta.textContent='关键词：'+(r.matched_terms||[]).join('、')+' · 评分 '+r.score;check.type='checkbox';check.checked=r.approved===true;check.onchange=()=>{r.approved=check.checked;update()};label.append(check,' 批准此主题关联');a.append(h,p,meta,document.createElement('br'),label);list.append(a)}update()}
+function update(){status.textContent='第 '+(page+1)+' 页 · 已批准 '+rows.filter(r=>r.approved===true).length+' / '+rows.length}
+topic.onchange=()=>{page=0;render()};document.getElementById('prev').onclick=()=>{page--;render()};document.getElementById('next').onclick=()=>{page++;render()};
+document.getElementById('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='reviewed.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};render();
+</script></html>"""
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--db",required=True)
@@ -98,6 +118,7 @@ def main():
         else:
             rows=candidates(db,rules,a.limit)
             (out/"candidates.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")
+            (out/"review.html").write_text(review_html(rows),encoding="utf-8")
             counts=Counter(r["topic"] for r in rows)
             summary=dict(mode="unreviewed",topics=len(topics),candidate_associations=len(rows),distinct_source_records=len({r["source_id"] for r in rows}),approved=0,by_topic={t:counts[t] for t in topics})
         (out/"manifest.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
