@@ -17,6 +17,7 @@ from .review import records, change
 from .seek import seek
 from .journal import save_entry, delete_entry, entries as journal_entries, profile, recommendations
 from datetime import date
+from .appreciation import appreciate
 from .share import daily, poem as get_poem, caption as share_caption, render_svg, THEMES
 from .collection import add as collect, edit as edit_collection, remove as remove_collection, entries as collection_entries
 
@@ -137,6 +138,7 @@ def seek_page(builder,result=None,query=""):
             parts.append(f'<form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><input type="hidden" name="quote" value="{esc(row.get("quote",""))}"><button name="action" value="add">收藏这首诗</button></form>')
             parts.append(f'<p><a href="/journal?poem={esc(row["id"])}">为这首诗写日记</a></p>')
             parts.append(f'<p><a href="/share?id={esc(row["id"])}">制作诗词卡片</a></p>')
+            parts.append(f'<p><a href="/appreciate?id={esc(row["id"])}">释义与深度赏析</a></p>')
             parts.append("</article>")
         if result.get("unverified"): parts.append(f'<p>有 {len(result["unverified"])} 项未通过原文核验，未作为推荐展示。</p>')
         if result.get("usage"): parts.append("<p>接口报告用量："+esc(json.dumps(result["usage"],ensure_ascii=False))+"</p>")
@@ -212,7 +214,30 @@ def daily_page(builder):
     finally: db.close()
     esc=html.escape
     if not row: return '<!doctype html><meta charset="utf-8"><h1>每日诗词</h1><p>请先导入真实诗词。</p><a href="/">返回</a>'
-    return f'''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{{max-width:760px;margin:24px auto;padding:16px;font:18px system-ui;color:#354d40}}pre{{white-space:pre-wrap}}</style><h1>每日诗词</h1><p>{date.today().isoformat()}</p><h2>{esc(row["title"])}</h2><p>{esc(row["dynasty"])} · {esc(row["author"])}</p><pre>{esc(row["content"])}</pre><p><a href="/share?id={esc(row["id"])}">制作卡片</a> · <a href="/journal?poem={esc(row["id"])}">写日记</a> · <a href="/seek">继续寻诗</a></p><form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><button name="action" value="add">收藏</button></form><p><a href="/">管理中心</a></p>'''
+    return f'''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{{max-width:760px;margin:24px auto;padding:16px;font:18px system-ui;color:#354d40}}pre{{white-space:pre-wrap}}</style><h1>每日诗词</h1><p>{date.today().isoformat()}</p><h2>{esc(row["title"])}</h2><p>{esc(row["dynasty"])} · {esc(row["author"])}</p><pre>{esc(row["content"])}</pre><p><a href="/share?id={esc(row["id"])}">制作卡片</a> · <a href="/appreciate?id={esc(row["id"])}">释义与赏析</a> · <a href="/journal?poem={esc(row["id"])}">写日记</a> · <a href="/seek">继续寻诗</a></p><form method="post" action="/collection"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><button name="action" value="add">收藏</button></form><p><a href="/">管理中心</a></p>'''
+
+def appreciation_page(builder,result):
+    esc=html.escape
+    row=result["poem"]
+    parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>诗词赏析</title><style>body{font:17px system-ui;max-width:760px;margin:24px auto;padding:16px;background:#f5f1e7;color:#354d40}section{background:white;border-radius:12px;padding:18px;margin:14px 0}pre{white-space:pre-wrap}button{padding:9px;margin:8px 0}</style><h1>释义与深度赏析</h1><a href="/seek">寻诗</a> · <a href="/daily">每日诗词</a>']
+    parts.append(f'<section><h2>{esc(row["title"])}</h2><p>{esc(row["dynasty"])} · {esc(row["author"])}</p><pre>{esc(row["content"])}</pre><a href="/share?id={esc(row["id"])}">制作卡片</a></section>')
+    if result["status"]=="in_progress": parts.append("<p>此诗已有生成任务，稍后重新打开页面。不会重复请求。</p>")
+    if result["rejected"]: parts.append("<p>此诗增强数据曾被拒绝，请先在审核中心处理。</p>")
+    for group,fields in (("basic",(("translation","现代释义"),("summary","摘要"),("emotions","情绪"),("themes","主题"),("scenes","场景"),("imagery","意象"),("modern_examples","现代生活"),("quotes","原文摘句"))),("deep",(("background","创作背景"),("appreciation","文学赏析"),("techniques","写作手法"),("life_insight","现代启发"),("uncertainties","不确定性说明")))):
+        data=result[group]
+        if data:
+            parts.append(f'<section><p>来源模型：{esc(data["model"])} · {esc(data["review_status"])}</p>')
+            for key,label in fields:
+                value=data["payload"].get(key,"")
+                if isinstance(value,list): value="、".join(value)
+                parts.append(f'<h3>{label}</h3><p style="white-space:pre-wrap">{esc(value)}</p>')
+            parts.append("</section>")
+    if not result["rejected"]:
+        parts.append(f'<form method="post" action="/appreciate"><input type="hidden" name="csrf" value="{esc(builder.token)}"><input type="hidden" name="id" value="{esc(row["id"])}"><p><label><input type="checkbox" name="confirm" required>确认发送此诗原文给已配置模型（可能收费，独立于批量预算）</label></p><button name="action" value="generate">生成或读取已有赏析</button><button name="action" value="refresh">重新生成（可能再次收费）</button></form>')
+    if result["api_called"]: parts.append("<p>本次已调用API；模型报告用量："+esc(json.dumps(result.get("request_usage"),ensure_ascii=False))+"</p>")
+    elif result["deep"]: parts.append("<p>本次读取本地缓存，未调用API。</p>")
+    parts.append("<p>AI赏析不等同于经学术核实的史料。</p>")
+    return "".join(parts)+"</html>"
 
 def make_handler(builder, port):
     class Handler(BaseHTTPRequestHandler):
@@ -234,6 +259,14 @@ def make_handler(builder, port):
             if not self.valid_host(): return self.reply("Forbidden",403)
             from urllib.parse import urlsplit
             target=urlsplit(self.path)
+            if target.path=="/appreciate":
+                try:
+                    q=parse_qs(target.query,max_num_fields=5)
+                    db=connect(builder.path)
+                    try: result=appreciate(db,q["id"][0])
+                    finally: db.close()
+                    return self.reply(appreciation_page(builder,result))
+                except (KeyError,ValueError): return self.reply("Invalid poem",400)
             if target.path=="/daily": return self.reply(daily_page(builder))
             if target.path=="/share":
                 try:
@@ -284,6 +317,22 @@ def make_handler(builder, port):
                         return self.reply("<p>接口请求失败（可能已计费）："+html.escape(type(exc).__name__)+"</p><a href=\"/seek\">返回</a>",502)
                     finally: db.close()
                     return self.reply(seek_page(builder,result,query))
+                elif self.path=="/appreciate":
+                    if form.get("confirm")!=["on"]: raise ValueError("confirmation required")
+                    ident=form["id"][0]; action=form["action"][0]
+                    if action not in ("generate","refresh"): raise ValueError("invalid action")
+                    with builder.lock:
+                        if builder.active(): raise ValueError("请先停止批量生成")
+                        db=connect(builder.path)
+                        try:
+                            result=appreciate(db,ident)
+                            if action=="refresh" or (not result["deep"] and not result["rejected"]):
+                                provider=tuple(os.environ[k] for k in ("POETRY_API_BASE","POETRY_API_MODEL","POETRY_API_KEY"))
+                                result=appreciate(db,ident,True,action=="refresh",provider)
+                        except OSError:
+                            return self.reply("模型请求失败，可能已计费。已有缓存未删除。",502)
+                        finally: db.close()
+                    return self.reply(appreciation_page(builder,result))
                 elif self.path=="/share":
                     db=connect(builder.path)
                     try: row=get_poem(db,form["id"][0])
