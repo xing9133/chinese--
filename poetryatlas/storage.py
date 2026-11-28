@@ -27,6 +27,7 @@ def connect(path):
       id TEXT PRIMARY KEY, dynasty TEXT NOT NULL, author TEXT NOT NULL,
       title TEXT NOT NULL, content TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS source_title_author ON source(title,author);
     CREATE TABLE IF NOT EXISTS enrichment (
       id TEXT PRIMARY KEY REFERENCES source(id), payload TEXT NOT NULL,
       model TEXT NOT NULL, prompt_version TEXT NOT NULL,
