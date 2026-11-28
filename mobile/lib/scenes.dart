@@ -95,7 +95,7 @@ const classics=<String,ClassicExcerpt>{
   'zhufu':ClassicExcerpt('唐','王维','酬张少府','晚年唯好静，万事不关心。'),
   'guiyuan':ClassicExcerpt('晋','陶渊明','归园田居·其一','久在樊笼里，复得返自然。'),
   'guiyuan3':ClassicExcerpt('晋','陶渊明','归园田居·其三','衣沾不足惜，但使愿无违。'),
-  'qianchibi':ClassicExcerpt('宋','苏轼','前赤壁赋','寄蜉蝣于天地，渺沧海之一粟。'),
+  'lvye':ClassicExcerpt('唐','杜甫','旅夜书怀','飘飘何所似？天地一沙鸥。'),
   'xiajiang':ClassicExcerpt('宋','苏轼','定风波','竹杖芒鞋轻胜马，谁怕？一蓑烟雨任平生。'),
   'sangzi':ClassicExcerpt('宋','辛弃疾','丑奴儿·书博山道中壁','而今识尽愁滋味，欲说还休。'),
   'poxing':ClassicExcerpt('唐','李白','宣州谢朓楼饯别校书叔云','抽刀断水水更流，举杯消愁愁更愁。'),
@@ -145,7 +145,7 @@ class SceneGroup {
 }
 const sceneGroups=<SceneGroup>[
   SceneGroup('人生哲理',[
-    Scene('人生如梦',['linjiang','duan','niannujiao']),Scene('岁月流逝',['daibei','duan','huanxisha']),Scene('世事无常',['wuyi','shuidiao','niannujiao','duge','langtao']),Scene('得失随缘',['dingfengbo','zhongnan']),Scene('知足常乐',['yintao','guoguren']),Scene('人生选择',['zhongnan','dengguan','yu']),Scene('珍惜当下',['jinjiu','wangjiang','chongyang']),Scene('看淡名利',['yintao','yuxing','duge','qianchibi']),Scene('人生遗憾',['jinse','pozh','huanxisha']),Scene('生命感悟',['linjiang','guicui','langtao','qianchibi','qingming2','fuchun']),
+    Scene('人生如梦',['linjiang','duan','niannujiao']),Scene('岁月流逝',['daibei','duan','huanxisha']),Scene('世事无常',['wuyi','shuidiao','niannujiao','duge','langtao']),Scene('得失随缘',['dingfengbo','zhongnan']),Scene('知足常乐',['yintao','guoguren']),Scene('人生选择',['zhongnan','dengguan','yu']),Scene('珍惜当下',['jinjiu','wangjiang','chongyang']),Scene('看淡名利',['yintao','yuxing','duge','lvye']),Scene('人生遗憾',['jinse','pozh','huanxisha']),Scene('生命感悟',['linjiang','guicui','langtao','lvye','qingming2','fuchun']),
   ]),
   SceneGroup('逆境成长',[
     Scene('遭遇挫折',['youshan','choutian']),Scene('受到委屈',['dingfengbo','youzi','buzhu']),Scene('不被理解',['chudong','quanyin','meihua','sangzi']),Scene('逆境自勉',['zhushi','xinglu','moshi','xiajiang']),Scene('重新出发',['choutian','qian','guiyuan','die','fuchun']),Scene('坚持初心',['zhushi','youzi','moshi','meihua']),Scene('等待时机',['xinglu','chudong','guanshui']),Scene('突破困境',['youshan','zaofa','guanshui']),Scene('坚定信念',['zhushi','wangan','guiyuan3','congjun']),Scene('历经磨难',['zhushi','dian','moshi']),
