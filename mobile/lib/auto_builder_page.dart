@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'auto_builder.dart';
+import 'store.dart';
+
+class AutoBuilderPage extends StatefulWidget{
+  const AutoBuilderPage({super.key,required this.store,required this.openPoem});
+  final PoetryStore store;
+  final void Function(Map<String,Object?>) openPoem;
+  @override State<AutoBuilderPage> createState()=>_AutoBuilderPageState();
+}
+class _AutoBuilderPageState extends State<AutoBuilderPage>{
+  late final engine=AutoBuilder(widget.store);
+  int limit=40,threshold=65,done=0,total=150,found=0,corpus=0;
+  bool busy=false,building=false;
+  String status='';
+  @override void initState(){super.initState();refresh();}
+  Future<void> refresh()async{
+    try{
+      await engine.init();
+      final n=await widget.store.count();
+      final count=(await widget.store.db.rawQuery('SELECT COUNT(*) AS n FROM auto_scenes')).single['n'] as int;
+      if(mounted)setState((){corpus=n;found=count;});
+    }catch(_){if(mounted)setState(()=>status='读取统计失败');}
+  }
+  Future<void> run(bool importing)async{
+    if(busy)return;
+    setState((){busy=true;building=!importing;done=0;status='';});
+    try{
+      if(importing){
+        final pick=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:false);
+        if(pick==null)return;
+        final path=pick.files.single.path;
+        if(path==null)throw const FormatException('无法读取文件');
+        final n=await engine.importFile(path);
+        if(mounted)setState(()=>status='导入完成：$n 条自动推荐关联');
+      }else{
+        final n=await engine.build(limit:limit,threshold:threshold,progress:(d,t,n){if(mounted)setState((){done=d;total=t;status='正在筛选，已找到 $n 条关联';});});
+        if(mounted)setState(()=>status='构建完成：$n 条自动推荐关联');
+      }
+    }on BuildCancelled{if(mounted)setState(()=>status='已取消，旧结果保留');}
+    catch(e){if(mounted)setState(()=>status='操作失败，旧结果保留：$e');}
+    finally{if(mounted){await refresh();if(mounted)setState((){busy=false;building=false;});}}
+  }
+  @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(appBar:AppBar(title:const Text('一键精选构建')),body:ListView(padding:const EdgeInsets.all(20),children:[
+    Text('本地原文 $corpus 条 · 已保存自动推荐 $found 条'),
+    const Text('免费离线关键词评分，不调用AI；自动推荐与人工精选分开。诗库较小或匹配不足时不强行补齐。构建时请保持APP前台。'),
+    const SizedBox(height:16),
+    const Text('每主题最多保留'),
+    Wrap(spacing:8,children:[for(final n in [20,40,60,100])ChoiceChip(label:Text('$n 首'),selected:limit==n,onSelected:busy?null:(_)=>setState(()=>limit=n))]),
+    Text('最低启发式评分：$threshold / 100'),
+    Slider(value:threshold.toDouble(),min:50,max:90,divisions:8,onChanged:busy?null:(v)=>setState(()=>threshold=v.round())),
+    FilledButton.icon(onPressed:busy?null:()=>run(false),icon:const Icon(Icons.auto_awesome),label:const Text('一键构建本地推荐')),
+    OutlinedButton(onPressed:busy?null:()=>run(true),child:const Text('导入Actions自动推荐JSON')),
+    if(busy)LinearProgressIndicator(value:building?done/total:null),
+    if(building)TextButton(onPressed:()=>engine.cancelled=true,child:const Text('取消构建')),
+    if(status.isNotEmpty)Text(status),
+    OutlinedButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AutoTopicsPage(store:widget.store,openPoem:widget.openPoem))),child:const Text('浏览自动推荐')),
+    const Text('Actions导入：先导入 automatic-originals.jsonl，再导入 automatic-scenes.json。新的完整结果替换旧自动推荐，不影响原始诗库、精选、收藏与日记。'),
+  ])));
+}
+class AutoTopicsPage extends StatelessWidget{
+  const AutoTopicsPage({super.key,required this.store,required this.openPoem});
+  final PoetryStore store;
+  final void Function(Map<String,Object?>) openPoem;
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('自动主题推荐（未人工审核）')),body:FutureBuilder<List<Map<String,Object?>>>(
+    future:store.db.rawQuery('SELECT topic,COUNT(*) AS n FROM auto_scenes GROUP BY topic ORDER BY topic'),
+    builder:(context,snapshot){
+      if(snapshot.hasError)return const Center(child:Text('读取失败'));
+      if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+      final rows=snapshot.data!;
+      return ListView.builder(itemCount:rows.length,itemBuilder:(context,i){
+        final t=rows[i]['topic'] as String;
+        return ListTile(title:Text(t),trailing:Text('${rows[i]['n']}首'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AutoTopicPage(store:store,topic:t,openPoem:openPoem))));
+      });
+    }));
+}
+class AutoTopicPage extends StatefulWidget{
+  const AutoTopicPage({super.key,required this.store,required this.topic,required this.openPoem});
+  final PoetryStore store;
+  final String topic;
+  final void Function(Map<String,Object?>) openPoem;
+  @override State<AutoTopicPage> createState()=>_AutoTopicPageState();
+}
+class _AutoTopicPageState extends State<AutoTopicPage>{
+  final rows=<Map<String,Object?>>[];
+  bool busy=false,more=true;
+  String status='';
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    if(busy)return;
+    setState(()=>busy=true);
+    try{
+      final page=await AutoBuilder(widget.store).browse(widget.topic,rows.length);
+      if(mounted)setState((){rows.addAll(page);more=page.length==50;status='';});
+    }catch(_){if(mounted)setState(()=>status='读取失败');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.topic)),body:ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('机器按关键词自动匹配，分数不是准确率。'),
+    for(final row in rows)Card(child:ListTile(title:Text(row['quote'].toString()),subtitle:Text('${row['author']}《${row['title']}》 · ${row['score']}分'),onTap:()=>widget.openPoem(row))),
+    if(status.isNotEmpty)Text(status),
+    if(busy)const LinearProgressIndicator(),
+    if(more&&!busy)TextButton(onPressed:load,child:const Text('加载更多')),
+  ]));
+}
