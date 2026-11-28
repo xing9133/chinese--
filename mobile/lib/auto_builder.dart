@@ -6,6 +6,7 @@ import 'upstream_corpus.dart';
 import 'poem_editions.dart';
 import 'featured_rerank.dart';
 import 'ai.dart';
+import 'scenes.dart';
 import 'package:sqflite/sqflite.dart';
 
 class BuildCancelled implements Exception {}
@@ -34,7 +35,7 @@ class AutoBuilder {
     final longest=terms.map((w)=>w.runes.length).reduce((a,b)=>a>b?a:b);
     return (35+(longest*7).clamp(0,25).toInt()+((terms.length-1)*8).clamp(0,15).toInt()+(classic?10:0)+(n>=8&&n<=40?8:0)+(RegExp(r'[。！？]$').hasMatch(quote)?7:0)).clamp(0,100).toInt();
   }
-  Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress,bool useFull=true,ProviderConfig? rerank})async{
+  Future<int> build({required int limit,required int threshold,required void Function(int,int,int) progress,bool useFull=false,ProviderConfig? rerank})async{
     if(running)throw StateError('正在构建');
     if(limit<20||limit>100||threshold<50||threshold>100)throw const FormatException('参数无效');
     running=true;cancelled=false;
@@ -45,7 +46,9 @@ class AutoBuilder {
       final all=await rules();
       await initDraft();
       final sourceState=(await store.db.rawQuery('SELECT COUNT(*) AS n,MAX(id) AS last FROM source')).single;
-      final signature=jsonEncode([4,limit,threshold,rerank==null?null:[FeaturedRerank.version,rerank.base,rerank.model],upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
+      final hasPreset=(await store.db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='bundled_preset'")).isNotEmpty;
+      final presetRows=hasPreset?await store.db.rawQuery('SELECT b.topic,b.source_id,b.quote,s.author,s.title FROM bundled_preset b JOIN source s ON s.id=b.source_id ORDER BY b.topic,b.source_id'):<Map<String,Object?>>[];
+      final signature=jsonEncode([5,limit,threshold,presetRows,rerank==null?null:[FeaturedRerank.version,rerank.base,rerank.model],upstream==null?sourceState:[UpstreamCorpus.tag,await File(await UpstreamCorpus.path()).length(),await File(await UpstreamCorpus.path()+'.sha256').readAsString()],all]);
       final checkpoint=await store.db.query('auto_checkpoint',where:'id=1');
       var done=0;
       if(checkpoint.isNotEmpty&&checkpoint.single['signature']==signature){
@@ -61,6 +64,11 @@ class AutoBuilder {
       for(final entry in all.entries.skip(done)){
         if(cancelled)throw BuildCancelled();
         final terms=entry.value.where((w)=>w.runes.length>=2).toSet().toList();
+        final excludedWorks=<String>{};
+        final excludedQuotes=<String>{};
+        String workIdentity(String author,String title)=>jsonEncode([author.trim(),title.trim()]);
+        for(final group in sceneGroups){for(final scene in group.scenes){if(scene.name!=entry.key)continue;for(final id in scene.ids){final p=classics[id];if(p==null)continue;excludedWorks.add(workIdentity(p.author,p.title));excludedQuotes.add(PoetryStore.normalized(p.quote));}}}
+        for(final row in presetRows.where((r)=>r['topic']==entry.key)){excludedWorks.add(workIdentity(row['author'] as String,row['title'] as String));excludedQuotes.add(PoetryStore.normalized(row['quote'] as String));}
         final pool=<Map<String,Object?>>[];
         String last='';
         int upstreamLast=0;
@@ -74,10 +82,12 @@ class AutoBuilder {
             last=rows.last['id'] as String;
             if(upstream!=null)upstreamLast=rows.last['upstream_id'] as int;
             for(final row in rows){
+              if(excludedWorks.contains(workIdentity(row['author'] as String,row['title'] as String)))continue;
               final body=row['content'] as String;
               String best='';int bestScore=0;
               for(final m in RegExp(r'[^。！？；\n]+[。！？；]?').allMatches(body)){
                 final q=m.group(0)!.trim();
+                if(excludedQuotes.contains(PoetryStore.normalized(q)))continue;
                 final s=score(q,terms,classic:row['classic']==1);
                 if(s>bestScore){best=q;bestScore=s;}
               }
@@ -90,13 +100,13 @@ class AutoBuilder {
         }
         final candidates=rerank==null?pool:await FeaturedRerank.rank(store,rerank,entry.key,pool.take(FeaturedRerank.batchSize).toList());
         if(cancelled)throw BuildCancelled();
-        final authors=<String,int>{},seen=<String>{},works=<String>{};
+        final authors=<String,int>{},seen=<String>{},works=<String>{},seenIds=<String>{};
         int added=0;
         for(final row in candidates){
           final author=row['author'] as String;
           final quote=PoetryStore.normalized(row['quote'] as String);
           final work=PoemEdition.workKey(author,row['title'] as String,row['content'] as String);
-          if((authors[author]??0)>=(limit~/5)||seen.contains(quote)||works.contains(work))continue;
+          if((authors[author]??0)>=(limit~/5)||seen.contains(quote)||works.contains(work)||!seenIds.add(row['source_id'] as String))continue;
           seen.add(quote);works.add(work);authors[author]=(authors[author]??0)+1;
           selected.add(row);
           output.add({for(final key in ['topic','source_id','quote','score'])key:row[key]});
