@@ -1,12 +1,14 @@
 import 'dart:typed_data';
 import 'local_vectors.dart';
 import 'upstream_corpus.dart';
+import 'search_diagnostics.dart';
 
 class HybridResult {
-  const HybridResult(this.rows,this.vectorCount,this.keywordCount,{this.vectorRows=const [],this.keywordRows=const []});
+  const HybridResult(this.rows,this.vectorCount,this.keywordCount,{this.vectorRows=const [],this.keywordRows=const [],this.keywordWarning});
   final List<Map<String,Object?>> rows;
   final int vectorCount,keywordCount;
   final List<Map<String,Object?>> vectorRows,keywordRows;
+  final String? keywordWarning;
 }
 
 class HybridSearch {
@@ -51,18 +53,27 @@ class HybridSearch {
       return c!=0?c:(a['upstream_id'] as int).compareTo(b['upstream_id'] as int);
     });
     onPhase?.call('本地关键词检索');
-    final db=await UpstreamCorpus.open();
-    if(db==null)throw StateError('原始诗库不可用');
     final keywords=<Map<String,Object?>>[];
     final seen=<String>{};
+    String? warning;
     try{
-      for(final q in lexicalQueries(input)){
-        for(final row in await UpstreamCorpus.browse(db,query:q,limit:25)){
-          if(seen.add(row['id'] as String))keywords.add({...row,'verification':'本地原始诗库 · 关键词匹配'});
+      final db=await UpstreamCorpus.open();
+      if(db==null)throw StateError('原始诗库不可用');
+      try{
+        for(final q in lexicalQueries(input)){
+          for(final row in await UpstreamCorpus.browse(db,query:q,limit:25)){
+            if(seen.add(row['id'] as String))keywords.add({...row,'verification':'本地原始诗库 · 关键词匹配'});
+          }
         }
-      }
-    }finally{await db.close();}
+      }finally{await db.close();}
+    }catch(e){
+      // A lexical error must not discard the already hash-verified vector results.
+      // Do not silently claim a full fusion or retain a partially completed lexical list.
+      warning=SearchDiagnostic.from(e,'本地关键词检索').display;
+      keywords.clear();
+      if(ranked.isEmpty)rethrow;
+    }
     onPhase?.call('融合排序');
-    return HybridResult(fuse(ranked,keywords),ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords);
+    return HybridResult(fuse(ranked,keywords),ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords,keywordWarning:warning);
   }
 }

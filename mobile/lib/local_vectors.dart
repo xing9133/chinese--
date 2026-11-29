@@ -119,13 +119,19 @@ class LocalVectors {
         // Fetch candidate originals in one bounded SQL query, not 100 bridge round trips.
         final ids=<int>[];
         for(final hit in hits){
-          if(hit is! Map||hit['id'] is! int||hit['hash'] is! Uint8List)throw const FormatException('向量候选格式无效');
+          if(hit is! Map||hit['id'] is! int||hit['hash'] is! Uint8List||hit['score'] is! int)throw const FormatException('向量候选格式无效');
           ids.add(hit['id'] as int);
         }
         if(ids.isEmpty)return [];
         if(ids.length>limit||ids.toSet().length!=ids.length)throw const FormatException('向量候选数量无效');
-        final found=await db.rawQuery("SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_hans p LEFT JOIN authors_zh_hans a ON a.id=p.author_id LEFT JOIN dynasties_zh_hans d ON d.id=p.dynasty_id WHERE p.id IN ("+List.filled(ids.length,'?').join(',')+")",ids);
-        final byId={for(final row in found)row['id']:row};
+        // Android CursorWindow is bounded. Hydrate short batches, reducing the
+        // chance of large candidate payloads failing as a single platform message.
+        final byId=<Object?,Map<String,Object?>>{};
+        for(var start=0;start<ids.length;start+=10){
+          final chunk=ids.skip(start).take(10).toList();
+          final found=await db.rawQuery("SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_hans p LEFT JOIN authors_zh_hans a ON a.id=p.author_id LEFT JOIN dynasties_zh_hans d ON d.id=p.dynasty_id WHERE p.id IN ("+List.filled(chunk.length,'?').join(',')+")",chunk);
+          for(final row in found){byId[row['id']]=row;}
+        }
         final rows=<Map<String,Object?>>[];
         for(final hit in hits){
           final row=byId[(hit as Map)['id']];

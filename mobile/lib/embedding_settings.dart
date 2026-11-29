@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'cloud_embedding.dart';
 import 'search_diagnostics.dart';
 import 'vector_compatibility.dart';
+import 'local_vectors.dart';
+import 'hybrid_search.dart';
 import 'benchmark_page.dart';
 import 'ai_usage.dart';
 import 'store.dart';
@@ -63,6 +65,18 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,'兼容性检测').display);}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> offlineProbe()async{
+    if(busy)return;
+    setState((){busy=true;status='准备本地检索自检（不联网）';});
+    var phase='本地样本读取';
+    try{
+      final samples=await VectorCompatibility.samples();
+      final watch=Stopwatch()..start();
+      final result=await HybridSearch.search(samples.first.vector,'静夜思',onPhase:(p){phase=p;if(mounted)setState(()=>status='本地自检 · '+p);});
+      if(mounted)setState(()=>status='本地自检：向量候选 '+result.vectorCount.toString()+'，关键词候选 '+result.keywordCount.toString()+'，耗时 '+watch.elapsedMilliseconds.toString()+' ms。'+(result.keywordWarning??'融合流程完成')+'。使用已存储的静夜思样本向量，不验证自然语言相关性，不消耗API额度。');
+    }catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,phase).display);}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   @override void dispose(){keyText.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('云端 BGE-M3 设置')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Text('硅基流动 Embedding · 无需自建服务器。配置独立于聊天和图片模型。'),
@@ -72,6 +86,7 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     FilledButton(onPressed:busy?null:save,child:const Text('保存')),
     OutlinedButton(onPressed:busy?null:probe,child:const Text('测试1024维向量')),
     OutlinedButton(onPressed:busy?null:compatibility,child:const Text('检测与本地向量库兼容性')),
+    OutlinedButton(onPressed:busy?null:offlineProbe,child:const Text('本地全库检索自检（不耗API）')),
     OutlinedButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>BenchmarkPage(store:widget.store))),child:const Text('语义检索质量评测')),
     TextButton(onPressed:busy?null:clear,child:const Text('清除密钥')),
     if(busy)const LinearProgressIndicator(),

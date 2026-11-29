@@ -3,6 +3,11 @@ import 'package:poetry_atlas/hybrid_search.dart';
 import 'package:poetry_atlas/vector_compatibility.dart';
 
 void main(){
+  test('keyword failure remains explicitly labelled, verified vectors retained',(){
+    final result=HybridResult(HybridSearch.fuse([{'id':'a','content':'原文'}],[]),1,0,keywordWarning:'E_SQLITE');
+    expect(result.keywordWarning,'E_SQLITE');
+    expect(result.rows.single['retrieval'],'向量');
+  });
   Map<String,Object?> poem(String id)=>{'id':id,'content':'原文'+id};
   test('RRF rewards cross-engine overlap without replacing source text',(){
     final result=HybridSearch.fuse([poem('a'),poem('b')],[poem('c'),poem('b'),poem('b')]);
