@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'poetryatlas/verify_vectors.py'
+      - 'poetryatlas/gap_candidates.py'
       - '.github/workflows/poetryatlas-vector-audit.yml'
 permissions:
   contents: read
@@ -36,4 +37,15 @@ jobs:
         with:
           name: PoetryAtlas-real-vector-audit
           path: vector-audit.json
+          if-no-files-found: error
+      - name: Generate review-only gap candidates from released vectors
+        env:
+          OPENBLAS_NUM_THREADS: '2'
+        run: |
+          python -m pip install numpy==2.2.6
+          python -m poetryatlas.gap_candidates --corpus "$RUNNER_TEMP/poetry-vector-audit/poetry.db" --vectors "$RUNNER_TEMP/poetry-vector-audit/poetry-vectors.db" --output gap-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoetryAtlas-gap-candidates-review-only
+          path: gap-review/
           if-no-files-found: error
