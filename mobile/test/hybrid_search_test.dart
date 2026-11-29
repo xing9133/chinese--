@@ -16,6 +16,17 @@ void main(){
     expect(result.first['content'],'原文b');
     expect(result.length,3);
   });
+  test('long description favors vector-only results over accidental lexical hits',(){
+    final v=List.generate(30,(i)=>poem('v'+i.toString()));
+    final k=List.generate(25,(i)=>poem('k'+i.toString()));
+    final weight=HybridSearch.keywordWeight('工作多年却始终没有得到领导的认可');
+    expect(weight,0.35);
+    expect(HybridSearch.keywordWeight('静夜思'),1.0);
+    final result=HybridSearch.fuse(v,k,lexicalWeight:weight);
+    expect(result.map((r)=>r['id']),v.map((r)=>r['id']));
+    expect(HybridSearch.fuse(v,[v[4]],lexicalWeight:weight).first['id'],'v4');
+    expect(HybridSearch.fuse([poem('z')],[poem('a')]).first['id'],'z');
+  });
   test('pure vector and pure keyword fallback preserve unique results',(){
     expect(HybridSearch.fuse([poem('a'),poem('a'),poem('b')],[]).map((x)=>x['id']),['a','b']);
     expect(HybridSearch.fuse([],[poem('x')]).single['retrieval'],'关键词');

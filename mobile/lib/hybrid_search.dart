@@ -13,12 +13,16 @@ class HybridResult {
 
 class HybridSearch {
   static const rrfK=60;
+  // Heuristic query routing, not a measured relevance probability.
+  static double keywordWeight(String input)=>input.trim().runes.length>=12?0.35:1.0;
   // RRF merges ranks, not incomparable raw lexical and vector scores.
-  static List<Map<String,Object?>> fuse(List<Map<String,Object?>> vectors,List<Map<String,Object?>> keywords,{int limit=30}){
+  static List<Map<String,Object?>> fuse(List<Map<String,Object?>> vectors,List<Map<String,Object?>> keywords,{int limit=30,double lexicalWeight=1.0}){
     if(limit<1||limit>50)throw const FormatException('融合结果数量无效');
+    if(!lexicalWeight.isFinite||lexicalWeight<=0||lexicalWeight>1)throw const FormatException('关键词权重无效');
     final rows=<String,Map<String,Object?>>{},scores=<String,double>{};
     final origins=<String,Set<String>>{};
-    for(final entry in [(vectors,'向量'),(keywords,'关键词')]){
+    final vectorOrder=<String,int>{};
+    for(final entry in [(vectors,'向量',1.0),(keywords,'关键词',lexicalWeight)]){
       final seen=<String>{};
       var rank=0;
       for(final row in entry.$1){
@@ -26,14 +30,16 @@ class HybridSearch {
         if(id is! String||id.isEmpty||!seen.add(id))continue;
         rank++;
         rows.putIfAbsent(id,()=>row);
-        scores[id]=(scores[id]??0)+1/(rrfK+rank);
+        if(entry.$2=='向量')vectorOrder[id]=rank;
+        scores[id]=(scores[id]??0)+entry.$3/(rrfK+rank);
         origins.putIfAbsent(id,()=> <String>{}).add(entry.$2);
       }
     }
     final ids=rows.keys.toList()..sort((a,b){
       final c=scores[b]!.compareTo(scores[a]!);
       if(c!=0)return c;
-      return a.compareTo(b);
+      final v=(vectorOrder[a]??1000000).compareTo(vectorOrder[b]??1000000);
+      return v!=0?v:a.compareTo(b);
     });
     return [for(final id in ids.take(limit)) {...rows[id]!,'retrieval':origins[id]!.join(' + '),'fusion_score':scores[id]}];
   }
@@ -74,6 +80,6 @@ class HybridSearch {
       if(ranked.isEmpty)rethrow;
     }
     onPhase?.call('融合排序');
-    return HybridResult(fuse(ranked,keywords),ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords,keywordWarning:warning);
+    return HybridResult(fuse(ranked,keywords,lexicalWeight:keywordWeight(input)),ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords,keywordWarning:warning);
   }
 }

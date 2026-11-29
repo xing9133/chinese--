@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - 'mobile/integration_test/**'
+      - 'mobile/lib/hybrid_search.dart'
+      - 'mobile/lib/local_vectors.dart'
+      - 'mobile/lib/upstream_corpus.dart'
+      - 'mobile/native/**'
       - '.github/workflows/poetryatlas-android-smoke.yml'
 permissions:
   contents: read

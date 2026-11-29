@@ -150,7 +150,7 @@ class _FreeSeekState extends State<FreeSeek>{
       phase='本地向量扫描';
       if(mounted)setState(()=>status='云端向量生成成功，正在本地全库扫描…');
       final result=await HybridSearch.search(vector,input,onPhase:(p){phase=p;if(mounted)setState(()=>status='云端向量生成成功 · '+p+'…');});
-      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
+      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${HybridSearch.keywordWeight(input)<1?' · 长句语义优先':''}':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
     }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI限额');}
     catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,phase).display+'；已提交的云端请求可能计费。');}
     finally{if(mounted)setState(()=>busy=false);}
