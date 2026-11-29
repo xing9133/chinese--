@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'cloud_embedding.dart';
 import 'vector_compatibility.dart';
+import 'benchmark_page.dart';
 import 'ai_usage.dart';
 import 'store.dart';
 
@@ -70,6 +71,7 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     FilledButton(onPressed:busy?null:save,child:const Text('保存')),
     OutlinedButton(onPressed:busy?null:probe,child:const Text('测试1024维向量')),
     OutlinedButton(onPressed:busy?null:compatibility,child:const Text('检测与本地向量库兼容性')),
+    OutlinedButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>BenchmarkPage(store:widget.store))),child:const Text('语义检索质量评测')),
     TextButton(onPressed:busy?null:clear,child:const Text('清除密钥')),
     if(busy)const LinearProgressIndicator(),
     Text(status),

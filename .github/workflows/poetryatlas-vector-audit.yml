@@ -1,0 +1,39 @@
+name: PoetryAtlas real vector release audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'poetryatlas/verify_vectors.py'
+      - '.github/workflows/poetryatlas-vector-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download verify and audit actual released assets
+        run: |
+          set -euo pipefail
+          base=https://github.com/palemoky/chinese-poetry-api/releases/download/v0.8.0
+          mkdir -p "$RUNNER_TEMP/poetry-vector-audit"
+          cd "$RUNNER_TEMP/poetry-vector-audit"
+          curl --fail --location --retry 2 "$base/checksums.txt" -o checksums.txt
+          for file in poetry.db.zst poetry-vectors.db.zst; do
+            curl --fail --location --retry 2 "$base/$file" -o "$file"
+            awk -v f="$file" '$2==f || $2=="*" f {print $1 "  " f}' checksums.txt > selected.sha256
+            test "$(wc -l < selected.sha256)" -eq 1
+            sha256sum -c selected.sha256
+            zstd -d --long=27 -c "$file" > "${file%.zst}"
+          done
+          cd "$GITHUB_WORKSPACE"
+          python -m poetryatlas.verify_vectors --corpus "$RUNNER_TEMP/poetry-vector-audit/poetry.db" --vectors "$RUNNER_TEMP/poetry-vector-audit/poetry-vectors.db" --output vector-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoetryAtlas-real-vector-audit
+          path: vector-audit.json
+          if-no-files-found: error

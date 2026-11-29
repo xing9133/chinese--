@@ -3,9 +3,10 @@ import 'local_vectors.dart';
 import 'upstream_corpus.dart';
 
 class HybridResult {
-  const HybridResult(this.rows,this.vectorCount,this.keywordCount);
+  const HybridResult(this.rows,this.vectorCount,this.keywordCount,{this.vectorRows=const [],this.keywordRows=const []});
   final List<Map<String,Object?>> rows;
   final int vectorCount,keywordCount;
+  final List<Map<String,Object?>> vectorRows,keywordRows;
 }
 
 class HybridSearch {
@@ -59,6 +60,6 @@ class HybridSearch {
         }
       }
     }finally{await db.close();}
-    return HybridResult(fuse(ranked,keywords),ranked.length,keywords.length);
+    return HybridResult(fuse(ranked,keywords),ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords);
   }
 }
