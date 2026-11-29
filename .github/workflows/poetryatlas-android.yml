@@ -50,10 +50,15 @@ jobs:
           python -m unittest poetryatlas.test_preset -v
           python -m poetryatlas.preset --db "$RUNNER_TEMP/poetry-data/poetry.db" --output mobile/assets/bundled_preset.json --limit 50 --threshold 65
           python - <<'PY'
-          import json, os
+          import json, os, hashlib
           from pathlib import Path
           p=json.loads(Path("mobile/assets/bundled_preset.json").read_text())
           assert p["records"] and len(p["coverage"])==150
+          assets=Path("mobile/assets")
+          files=[assets/"bundled_preset.json", *sorted(assets.glob("anthology_*.json"))]
+          assert len(files)==5
+          manifest={"version":1,"digests":{"assets/"+x.name:hashlib.sha256(x.read_bytes()).hexdigest() for x in files}}
+          (assets/"bundled_manifest.json").write_text(json.dumps(manifest,separators=(",",":")),encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
               print("### Bundled preset coverage", file=f)
               print(f"Added associations: {len(p['records'])}; distinct originals: {len(p['originals'])}",file=f)

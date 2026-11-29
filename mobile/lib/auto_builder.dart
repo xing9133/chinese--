@@ -65,6 +65,9 @@ class AutoBuilder {
     running=true;
     try{
       await init();
+      // Most installs have no user-generated recommendations; avoid scanning the large preset unnecessarily.
+      final n=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM auto_scenes'))??0;
+      if(n==0)return 0;
       final excluded=await exclusions();
       return await store.db.transaction((txn)async{
         final rows=await txn.rawQuery('SELECT a.topic,a.source_id,a.quote,s.author,s.title FROM auto_scenes a JOIN source s ON s.id=a.source_id ORDER BY a.topic,a.score DESC,a.source_id');

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import 'asset_manifest.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'seed_poems.dart';
@@ -36,9 +38,21 @@ List<AnthologyWork> parseAnthology(String raw){
 }
 
 Future<int> installAnthology(PoetryStore store)async{
+  await store.db.execute('CREATE TABLE IF NOT EXISTS anthology_origin(id TEXT NOT NULL REFERENCES source(id), tag TEXT NOT NULL, source_file TEXT NOT NULL, source_blob TEXT NOT NULL, upstream_id TEXT NOT NULL, PRIMARY KEY(id,tag,source_file,source_blob))');
+  await store.db.execute('CREATE TABLE IF NOT EXISTS anthology_install_state(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, origins INTEGER NOT NULL, works INTEGER NOT NULL)');
+  final manifest=await AssetManifest.load();
+  final expected=manifest?.combined(anthologyAssets);
+  final installed=await store.db.query('anthology_install_state',where:'id=1');
+  if(expected!=null&&installed.isNotEmpty&&installed.single['digest']==expected){
+    final n=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM anthology_origin'))??0;
+    if(n==installed.single['origins'])return installed.single['works'] as int;
+  }
   final works=<AnthologyWork>[];
   for(final asset in anthologyAssets){
-    works.addAll(parseAnthology(await rootBundle.loadString(asset)));
+    final raw=await rootBundle.loadString(asset);
+    final digest=manifest?.digest(asset);
+    if(digest!=null&&sha256.convert(utf8.encode(raw)).toString()!=digest)throw const FormatException('经典选本与构建清单不匹配');
+    works.addAll(parseAnthology(raw));
   }
   await store.db.transaction((txn)async{
     await txn.execute('CREATE TABLE IF NOT EXISTS anthology_origin(id TEXT NOT NULL REFERENCES source(id), tag TEXT NOT NULL, source_file TEXT NOT NULL, source_blob TEXT NOT NULL, upstream_id TEXT NOT NULL, PRIMARY KEY(id,tag,source_file,source_blob))');
@@ -50,6 +64,10 @@ Future<int> installAnthology(PoetryStore store)async{
       }
     }
     await batch.commit(noResult:true);
+    if(expected!=null){
+      final origins=Sqflite.firstIntValue(await txn.rawQuery('SELECT COUNT(*) FROM anthology_origin'))??0;
+      await txn.insert('anthology_install_state',{'id':1,'digest':expected,'origins':origins,'works':works.map((w)=>w.poem.id).toSet().length},conflictAlgorithm:ConflictAlgorithm.replace);
+    }
   });
   return works.map((w)=>w.poem.id).toSet().length;
 }

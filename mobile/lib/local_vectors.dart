@@ -114,12 +114,20 @@ class LocalVectors {
       final db=await UpstreamCorpus.open();
       if(db==null)throw StateError('原始诗库不可用');
       try{
-        final rows=<Map<String,Object?>>[];
+        // Fetch candidate originals in one bounded SQL query, not 100 bridge round trips.
+        final ids=<int>[];
         for(final hit in hits){
           if(hit is! Map||hit['id'] is! int||hit['hash'] is! Uint8List)throw const FormatException('向量候选格式无效');
-          final found=await db.rawQuery("SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_hans p LEFT JOIN authors_zh_hans a ON a.id=p.author_id LEFT JOIN dynasties_zh_hans d ON d.id=p.dynasty_id WHERE p.id=?",[hit['id']]);
-          if(found.length!=1)throw const FormatException('向量作品ID不匹配');
-          final row=found.single;
+          ids.add(hit['id'] as int);
+        }
+        if(ids.isEmpty)return [];
+        if(ids.length>limit||ids.toSet().length!=ids.length)throw const FormatException('向量候选数量无效');
+        final found=await db.rawQuery("SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_hans p LEFT JOIN authors_zh_hans a ON a.id=p.author_id LEFT JOIN dynasties_zh_hans d ON d.id=p.dynasty_id WHERE p.id IN ("+List.filled(ids.length,'?').join(',')+")",ids);
+        final byId={for(final row in found)row['id']:row};
+        final rows=<Map<String,Object?>>[];
+        for(final hit in hits){
+          final row=byId[(hit as Map)['id']];
+          if(row==null)throw const FormatException('向量作品ID不匹配');
           final parts=(jsonDecode(row['content'] as String) as List).cast<String>();
           if(!hashMatches(textHash(row['title'] as String,(row['author'] as String?)??'',parts),hit['hash'] as Uint8List))throw const FormatException('向量作品原文哈希不匹配');
           rows.add({...UpstreamCorpus.adapt(row),'verification':'BGE-M3本地向量 · 原文哈希核验','vector_score':hit['score']});

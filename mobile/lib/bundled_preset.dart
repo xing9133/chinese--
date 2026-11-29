@@ -5,18 +5,27 @@ import 'package:sqflite/sqflite.dart';
 import 'seed_poems.dart';
 import 'store.dart';
 import 'scenes.dart';
+import 'asset_manifest.dart';
 
 /// Separate from curated excerpts and user-generated recommendations.
 class BundledPreset {
   static const asset='assets/bundled_preset.json';
   static int count=0;
   static Future<void> install(PoetryStore store)async{
-    final raw=await rootBundle.loadString(asset);
-    if(utf8.encode(raw).length>30*1024*1024)throw const FormatException('内置推荐包过大');
-    final digest=sha256.convert(utf8.encode(raw)).toString();
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset(topic TEXT NOT NULL,source_id TEXT NOT NULL REFERENCES source(id),quote TEXT NOT NULL,score INTEGER NOT NULL,PRIMARY KEY(topic,source_id))');
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset_state(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, count INTEGER NOT NULL)');
     final installed=await store.db.query('bundled_preset_state',where:'id=1');
+    final manifest=await AssetManifest.load();
+    final expected=manifest?.digest(asset);
+    if(expected!=null&&installed.isNotEmpty&&installed.single['digest']==expected){
+      final actual=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM bundled_preset'))??0;
+      if(actual==installed.single['count']){count=actual;return;}
+    }
+    final raw=await rootBundle.loadString(asset);
+    final bytes=utf8.encode(raw);
+    if(bytes.length>30*1024*1024)throw const FormatException('内置推荐包过大');
+    final digest=sha256.convert(bytes).toString();
+    if(expected!=null&&expected!=digest)throw const FormatException('内置推荐包与构建清单不匹配');
     if(installed.isNotEmpty&&installed.single['digest']==digest){
       final actual=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM bundled_preset'))??0;
       if(actual==installed.single['count']){count=actual;return;}

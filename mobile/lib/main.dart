@@ -23,17 +23,52 @@ import 'vision_page.dart';
 import 'backup_page.dart';
 import 'profile_page.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    final store = await PoetryStore.open();
-    await initializeScenePacks(store);
-    await installAnthology(store);
-    await BundledPreset.install(store);
-    await AutoBuilder(store).pruneExisting();
-    runApp(PoetryApp(store: store));
-  } catch (_) {
-    runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('本地诗词库初始化失败，请重启应用。')))));
+  runApp(const StartupPage());
+}
+
+class StartupPage extends StatefulWidget {
+  const StartupPage({super.key});
+  @override State<StartupPage> createState()=>_StartupPageState();
+}
+class _StartupPageState extends State<StartupPage>{
+  PoetryStore? store;
+  String phase='正在打开本地诗库';
+  bool busy=true;
+  @override void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_)=>initialize());}
+  Future<void> initialize()async{
+    PoetryStore? opened;
+    void step(String text){if(mounted)setState(()=>phase=text);}
+    try{
+      step('正在打开本地诗库');
+      opened=await PoetryStore.open();
+      step('正在加载人生百境');
+      await initializeScenePacks(opened);
+      step('正在检查经典选本');
+      await installAnthology(opened);
+      step('正在检查精选诗库');
+      await BundledPreset.install(opened);
+      step('正在检查推荐记录');
+      await AutoBuilder(opened).pruneExisting();
+      if(mounted)setState((){store=opened;busy=false;});
+      else await opened.db.close();
+    }catch(_){
+      await opened?.db.close();
+      if(mounted)setState((){busy=false;phase='本地诗库初始化失败，个人数据未主动删除。';});
+    }
+  }
+  @override Widget build(BuildContext context){
+    final ready=store;
+    if(ready!=null)return PoetryApp(store:ready);
+    return MaterialApp(debugShowCheckedModeBanner:false,home:Scaffold(backgroundColor:const Color(0xfff5f2e9),body:Center(child:Padding(padding:const EdgeInsets.all(32),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      const Icon(Icons.auto_stories_outlined,size:52,color:Color(0xff486653)),
+      const SizedBox(height:20),const Text('诗境',style:TextStyle(fontSize:36,letterSpacing:8,color:Color(0xff486653))),
+      const SizedBox(height:6),const Text('一念一诗，一景一意'),
+      const SizedBox(height:32),if(busy)const LinearProgressIndicator(),
+      const SizedBox(height:12),Text(phase,textAlign:TextAlign.center),
+      if(!busy)OutlinedButton(onPressed:(){setState(()=>busy=true);initialize();},child:const Text('重试')),
+    ])))));
   }
 }
 
@@ -267,6 +302,8 @@ class Detail extends StatefulWidget{
 }
 class _DetailState extends State<Detail>{
   bool saved=false,busy=true,showModern=true;
+  double readingSize=23;
+  bool centered=true;
   PoemEdition? get edition=>PoemEdition.match(field(widget.row,'author'),field(widget.row,'title'),field(widget.row,'content'));
   String get reading=>edition==null?field(widget.row,'content'):(showModern?edition!.modern:edition!.ancient);
   Map<String,Object?> get readingRow=>edition==null?widget.row:{...widget.row,'content':reading};
@@ -303,7 +340,12 @@ class _DetailState extends State<Detail>{
       SegmentedButton<bool>(segments:const [ButtonSegment(value:true,label:Text('通行本')),ButtonSegment(value:false,label:Text('上游异文'))],selected:{showModern},onSelectionChanged:(v)=>setState(()=>showModern=v.single)),
       const SizedBox(height:12),Text(edition!.note,textAlign:TextAlign.center),
     ],
-    SelectableText(reading,textAlign:TextAlign.center,style:const TextStyle(fontSize:22,height:1.9)),
+    ExpansionTile(title:const Text('阅读设置'),leading:const Icon(Icons.text_fields),children:[
+      Row(children:[const Text('字号'),Expanded(child:Slider(value:readingSize,min:16,max:32,divisions:8,label:readingSize.round().toString(),onChanged:(v)=>setState(()=>readingSize=v)))]),
+      SwitchListTile(title:const Text('居中排版'),subtitle:const Text('长篇古文可关闭居中'),value:centered,onChanged:(v)=>setState(()=>centered=v)),
+    ]),
+    Card(elevation:0,color:const Color(0xfffffcf4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xffddd6c5))),child:Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:28),child:SelectableText(reading,textAlign:centered?TextAlign.center:TextAlign.start,style:TextStyle(fontSize:readingSize,height:1.95,letterSpacing:0.6,color:const Color(0xff273c31))))),
+    if(field(widget.row,'retrieval').isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('检索来源：'+field(widget.row,'retrieval'),style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center)),
     if(field(widget.row,'reason').isNotEmpty)...[
       const SizedBox(height:20),const Text('AI寻诗推荐理由（未人工审核）'),Text(field(widget.row,'reason')),
     ],
