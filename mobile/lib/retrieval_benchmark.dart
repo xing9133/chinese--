@@ -85,7 +85,7 @@ class RetrievalBenchmark {
   }
   static Future<BenchmarkRow> run(PoetryStore store,CloudEmbedding config,BenchmarkCase item)async{
     final watch=Stopwatch()..start();
-    final vector=await config.embed(store,item.query);
+    final vector=await config.embed(store,item.query,forceNetwork:true);
     final ms=watch.elapsedMilliseconds;
     watch.reset();
     final result=await HybridSearch.search(vector,item.query);
