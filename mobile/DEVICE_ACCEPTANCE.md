@@ -19,3 +19,8 @@ Three distinct evidence levels:
 - Do not publish a stable release or claim full compatibility before the above checks.
  
 RC4 adds a separate emulator workflow. Its result must be checked independently of APK compilation. No paid model requests are issued in CI.
+
+## RC13 additional acceptance
+
+- On a physical phone, repeat exactly the same natural-language query twice within the same session. Record the first and repeat timings separately. Verify cache indicator, identical verified candidate IDs and zero extra embedding request when the cloud cache also hits. A rank cache hit still rechecks originals and executes lexical fusion; no cold-scan acceleration is claimed.
+- Use one-click guided search, record embedding, vector/original, lexical, fusion and text-model times. Copy a recommended excerpt and verify exact source text and attribution. If the text provider fails, initial verified results must remain. CI does not exercise live paid services.

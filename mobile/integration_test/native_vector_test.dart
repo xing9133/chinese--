@@ -99,7 +99,9 @@ void main(){
         expect(results.rows.first['retrieval'],'向量 + 关键词');
         expect(results.rows.first['content'],'用于原生接口测试的文本1\n并非真实诗库');
         expect(phases,containsAllInOrder(['Android原生向量扫描','候选作品原文核验','向量候选排序','本地关键词检索','融合排序']));
+        expect(results.rankCacheHit,isFalse);
         final natural=await HybridSearch.search(Int8List.view(q.buffer),'一段没有任何原文字词匹配的自然语言描述');
+        expect(natural.rankCacheHit,isTrue);
         expect(natural.keywordWarning,isNull);
         expect(natural.keywordCount,0);
         expect(natural.vectorCount,4);

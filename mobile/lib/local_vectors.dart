@@ -12,6 +12,7 @@ class LocalVectors {
   static const archiveBytes=198328887;
   static const _channel=MethodChannel('poetryatlas/vectors');
   static bool _busy=false;
+  static final _rankCache=LocalRankCache();
   final downloader=UpstreamInstaller();
   bool get cancelled=>downloader.cancelled;
   void cancel()=>downloader.cancel();
@@ -50,6 +51,7 @@ class LocalVectors {
       if(!await corpus.exists()||!await cm.exists())throw StateError('请先安装完整原始诗库');
       final installed=await ready();
       if(installed>0)return installed;
+      _rankCache.clear();
       final target=File(await path());
       if(await target.exists())throw StateError('旧向量库校验标记不一致，请删除后重装');
       final dir=await UpstreamCorpus.directory();
@@ -96,6 +98,7 @@ class LocalVectors {
     if(_busy)throw StateError('向量库正在使用');
     _busy=true;
     try{
+      _rankCache.clear();
       final file=File(await path()),marker=File(file.path+'.verified.json');
       if(await marker.exists())await marker.delete();
       if(await file.exists())await file.delete();
@@ -108,8 +111,10 @@ class LocalVectors {
     try{
       final state=await _state();
       if(state==null)throw StateError('请先安装并核验向量库');
-      onPhase?.call('Android原生向量扫描');
-      final hits=await _channel.invokeListMethod<dynamic>('rank',{'vector':await path(),'query':Uint8List.view(vector.buffer,vector.offsetInBytes,vector.lengthInBytes),
+      final cacheKey=LocalRankCache.key(state,vector,limit);
+      final cached=_rankCache.get(cacheKey);
+      onPhase?.call(cached==null?'Android原生向量扫描':'本地向量排名缓存命中');
+      final hits=cached??await _channel.invokeListMethod<dynamic>('rank',{'vector':await path(),'query':Uint8List.view(vector.buffer,vector.offsetInBytes,vector.lengthInBytes),
         'count':state['count'],'fingerprint':state['fingerprint'],'limit':limit});
       if(hits==null)throw const FormatException('向量结果无效');
       onPhase?.call('候选作品原文核验');
@@ -140,8 +145,37 @@ class LocalVectors {
           if(!hashMatches(textHash(row['title'] as String,(row['author'] as String?)??'',parts),hit['hash'] as Uint8List))throw const FormatException('向量作品原文哈希不匹配');
           rows.add({...UpstreamCorpus.adapt(row),'verification':'BGE-M3本地向量 · 原文哈希核验','vector_score':hit['score']});
         }
+        // Cache only after every returned candidate has passed original-text checks.
+        if(cached==null)_rankCache.put(cacheKey,hits);
         return rows;
       }finally{await db.close();}
     }finally{_busy=false;}
   }
+}
+
+// Bounded session cache stores only rank IDs, scores and 16-byte hashes, not poems
+// or user descriptions. Every reuse still validates the resource marker and originals.
+class LocalRankCache {
+  LocalRankCache({this.capacity=4});
+  final int capacity;
+  final _items=<String,List<dynamic>>{};
+  static String key(Map state,Int8List vector,int limit)=>sha256.convert(utf8.encode(jsonEncode([
+    state['release'],state['count'],state['fingerprint'],state['vectorDigest'],state['corpusDigest'],
+    state['vectorSize'],state['corpusSize'],state['vectorModified'],state['corpusModified'],limit,
+    base64Encode(Uint8List.view(vector.buffer,vector.offsetInBytes,vector.lengthInBytes))
+  ]))).toString();
+  static List<dynamic> copy(List<dynamic> rows)=>[for(final row in rows)
+    {'id':(row as Map)['id'],'score':row['score'],'hash':Uint8List.fromList(row['hash'] as Uint8List)}];
+  List<dynamic>? get(String key){
+    final rows=_items.remove(key);
+    if(rows==null)return null;
+    _items[key]=rows;
+    return copy(rows);
+  }
+  void put(String key,List<dynamic> rows){
+    if(capacity<=0)return;
+    _items.remove(key);_items[key]=copy(rows);
+    while(_items.length>capacity){_items.remove(_items.keys.first);}
+  }
+  void clear()=>_items.clear();
 }

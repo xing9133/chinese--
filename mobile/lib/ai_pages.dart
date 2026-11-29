@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'ai.dart';
 import 'ai_usage.dart';
 import 'voice_input.dart';
@@ -72,6 +73,7 @@ class _FreeSeekState extends State<FreeSeek>{
   List<Map<String,Object?>> semanticOriginal=[];
   String semanticQuery='';
   bool reranked=false;
+  String timing='';
   bool get canRerank=>semanticOriginal.length>=2&&query.text.trim()==semanticQuery;
   @override void initState(){super.initState();query=TextEditingController(text:widget.initialQuery);}
   @override void dispose(){query.dispose();super.dispose();}
@@ -79,7 +81,7 @@ class _FreeSeekState extends State<FreeSeek>{
     if(busy||voiceActive)return;
     final input=query.text.trim();
     if(input.isEmpty)return;
-    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;});
+    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;timing='';});
     try{
       if(!ai){
         if(input.length>300)throw const FormatException('本地检索请使用300字符以内的关键字');
@@ -108,7 +110,7 @@ class _FreeSeekState extends State<FreeSeek>{
     if(busy||voiceActive)return;
     final input=query.text.trim();
     if(input.isEmpty||input.runes.length>200){setState(()=>status='请输入1–200字符的描述（与上游向量服务限制一致）');return;}
-    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;});
+    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;timing='';});
     try{
       final base=await SemanticService.load();
       final host=SemanticService.endpoint(base,input).host;
@@ -130,7 +132,7 @@ class _FreeSeekState extends State<FreeSeek>{
     if(busy||voiceActive)return;
     final input=query.text.trim();
     if(input.isEmpty||input.runes.length>200){setState(()=>status='请输入1–200字符的描述');return;}
-    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;rows=[];status='检查本地资源';});
+    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;timing='';rows=[];status='检查本地资源';});
     String phase='配置与资源检查';
     try{
       final config=await CloudEmbedding.load();
@@ -152,11 +154,13 @@ class _FreeSeekState extends State<FreeSeek>{
       if(yes!=true||!mounted)return;
       phase='云端Embedding';
       setState(()=>status=cached==null?'生成云端查询向量…':'命中会话向量缓存，无需联网…');
+      final watch=Stopwatch()..start();
       final vector=cached??await config.embed(widget.store,input);
+      final cloudMs=watch.elapsedMilliseconds;
       phase='本地向量扫描';
       if(mounted)setState(()=>status='云端向量生成成功，正在本地全库扫描…');
       final result=await HybridSearch.search(vector,input,onPhase:(p){phase=p;if(mounted)setState(()=>status='云端向量生成成功 · '+p+'…');});
-      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${cached!=null?' · 缓存命中（0次API）':''}${HybridSearch.keywordWeight(input)<1?' · 长句语义优先':''}':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
+      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;timing='查询向量 '+cloudMs.toString()+' ms · 向量扫描及原文核验 '+result.vectorMs.toString()+' ms · 关键词 '+result.keywordMs.toString()+' ms · 融合 '+result.fusionMs.toString()+' ms'+(result.rankCacheHit?' · 本地排名缓存命中':'');status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${cached!=null?' · 缓存命中（0次API）':''}${HybridSearch.keywordWeight(input)<1?' · 长句语义优先':''}':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
       if(guided&&mounted&&result.rows.length>=2){
         if(!textAvailable){
           setState(()=>status+='；文本AI额度不足，保留初始结果。');
@@ -164,9 +168,10 @@ class _FreeSeekState extends State<FreeSeek>{
           final previousStatus=status;
           setState(()=>status='本地候选已核验，正在进行AI情境排序及摘句推荐…');
           try{
+            final aiWatch=Stopwatch()..start();
             final enhanced=await SemanticRerank.guided(widget.store,textConfig!,input,result.rows);
             if(mounted)setState((){
-              rows=enhanced;reranked=true;
+              rows=enhanced;reranked=true;timing+=' · AI重排 '+aiWatch.elapsedMilliseconds.toString()+' ms';
               final annotated=enhanced.where((r)=>r.containsKey('recommended_quote')).length;
               status='智能寻诗完成 · 已重排前 '+(result.rows.length<20?result.rows.length:20).toString()+' 首 · '+annotated.toString()+' 条原文摘句及AI推荐理由'+(result.keywordWarning==null?'':'；关键词部分失败，使用核验向量候选');
             });
@@ -215,12 +220,14 @@ class _FreeSeekState extends State<FreeSeek>{
     ]),
     if(busy)const LinearProgressIndicator(),
     Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(status)),
+    if(timing.isNotEmpty)SelectableText(timing,style:Theme.of(context).textTheme.bodySmall),
     for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text(row['retrieval']?.toString()??''),
       if(row['recommended_quote'] is String)...[
         const Text('推荐摘句 · 原文核验'),
         Text(row['recommended_quote'] as String,style:const TextStyle(fontSize:19,height:1.6)),
         Text('AI推荐理由：${row['ai_recommendation_reason']}',style:Theme.of(context).textTheme.bodySmall),
+        TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:"${row['recommended_quote']}\n——${row['author']}《${row['title']}》")),icon:const Icon(Icons.copy),label:const Text('复制摘句及出处')),
       ]else Text('${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),
     ]),onTap:()=>widget.openPoem(row))),
   ]));

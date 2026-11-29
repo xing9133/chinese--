@@ -4,11 +4,13 @@ import 'upstream_corpus.dart';
 import 'search_diagnostics.dart';
 
 class HybridResult {
-  const HybridResult(this.rows,this.vectorCount,this.keywordCount,{this.vectorRows=const [],this.keywordRows=const [],this.keywordWarning});
+  const HybridResult(this.rows,this.vectorCount,this.keywordCount,{this.vectorRows=const [],this.keywordRows=const [],this.keywordWarning,this.vectorMs=0,this.keywordMs=0,this.fusionMs=0,this.rankCacheHit=false});
   final List<Map<String,Object?>> rows;
   final int vectorCount,keywordCount;
   final List<Map<String,Object?>> vectorRows,keywordRows;
   final String? keywordWarning;
+  final int vectorMs,keywordMs,fusionMs;
+  final bool rankCacheHit;
 }
 
 class HybridSearch {
@@ -51,13 +53,17 @@ class HybridSearch {
     return <String>{q,...parts}.take(4).toList();
   }
   static Future<HybridResult> search(Int8List vector,String input,{void Function(String)? onPhase})async{
-    final vectors=await LocalVectors.search(vector,limit:100,onPhase:onPhase);
+    final watch=Stopwatch()..start();
+    var rankCacheHit=false;
+    final vectors=await LocalVectors.search(vector,limit:100,onPhase:(p){if(p=='本地向量排名缓存命中')rankCacheHit=true;onPhase?.call(p);});
     onPhase?.call('向量候选排序');
     final ranked=List<Map<String,Object?>>.of(vectors)..sort((a,b){
       double score(Map<String,Object?> r)=>(r['vector_score'] as int)/16129+((r['classic'] as int? ??0)>0?0.05:0);
       final c=score(b).compareTo(score(a));
       return c!=0?c:(a['upstream_id'] as int).compareTo(b['upstream_id'] as int);
     });
+    final vectorMs=watch.elapsedMilliseconds;
+    watch.reset();
     onPhase?.call('本地关键词检索');
     final keywords=<Map<String,Object?>>[];
     final seen=<String>{};
@@ -79,7 +85,10 @@ class HybridSearch {
       keywords.clear();
       if(ranked.isEmpty)rethrow;
     }
+    final keywordMs=watch.elapsedMilliseconds;
+    watch.reset();
     onPhase?.call('融合排序');
-    return HybridResult(fuse(ranked,keywords,lexicalWeight:keywordWeight(input)),ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords,keywordWarning:warning);
+    final fused=fuse(ranked,keywords,lexicalWeight:keywordWeight(input));
+    return HybridResult(fused,ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords,keywordWarning:warning,vectorMs:vectorMs,keywordMs:keywordMs,fusionMs:watch.elapsedMilliseconds,rankCacheHit:rankCacheHit);
   }
 }
