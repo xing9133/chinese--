@@ -1,7 +1,24 @@
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poetry_atlas/cloud_embedding.dart';
 
 void main(){
+  test('session cache isolates credentials and model, bounds and expires entries',(){
+    final a=CloudEmbedding('test-a',CloudEmbedding.models.first),b=CloudEmbedding('test-b',CloudEmbedding.models.first);
+    expect(a.cacheId(' 怀才不遇 '),a.cacheId('怀才不遇'));
+    expect(a.cacheId('怀才不遇'),isNot(b.cacheId('怀才不遇')));
+    expect(a.cacheId('怀才不遇'),isNot(CloudEmbedding('test-a',CloudEmbedding.models.last).cacheId('怀才不遇')));
+    var now=DateTime(2026,1,1);
+    final cache=EmbeddingSessionCache(capacity:1,now:()=>now);
+    final v=Int8List.fromList([1,2]);
+    cache.put('a',v);v[0]=0;
+    expect(cache.get('a')![0],1);
+    cache.get('a')![0]=9;
+    expect(cache.get('a')![0],1);
+    cache.put('b',v);expect(cache.get('a'),isNull);
+    now=now.add(const Duration(minutes:31));expect(cache.get('b'),isNull);
+    cache.put('c',v);cache.clear();expect(cache.get('c'),isNull);
+  });
   test('quantization matches signed normalized upstream vector',(){
     final v=List<num>.filled(1024,0);
     v[0]=3;v[1]=-4;

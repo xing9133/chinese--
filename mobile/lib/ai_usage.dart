@@ -7,6 +7,10 @@ class DailyLimitReached implements Exception {
 }
 
 class AiUsage {
+  static const defaults={'embedding':500,'text':100,'vision':30};
+  static String category(String kind)=>kind=='query_embedding'?'embedding':kind=='vision_seek'?'vision':'text';
+  static String label(String category)=>const {'embedding':'BGE-M3向量','text':'文本AI','vision':'图片识别'}[category]??category;
+  static String clause(String category)=>switch(category){'embedding'=>"kind='query_embedding'",'vision'=>"kind='vision_seek'",'text'=>"kind NOT IN ('query_embedding','vision_seek')",_=>throw const FormatException('未知AI类别')};
   static Future<void> init(PoetryStore store)async{
     await store.db.execute("""CREATE TABLE IF NOT EXISTS ai_requests(
       id INTEGER PRIMARY KEY, day TEXT NOT NULL, kind TEXT NOT NULL, model TEXT NOT NULL,
@@ -14,25 +18,40 @@ class AiUsage {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""");
     await store.db.execute('CREATE INDEX IF NOT EXISTS ai_requests_day ON ai_requests(day)');
     await store.db.execute('CREATE TABLE IF NOT EXISTS ai_limits(id INTEGER PRIMARY KEY CHECK(id=1), daily_calls INTEGER NOT NULL)');
+    await store.db.execute('CREATE TABLE IF NOT EXISTS ai_category_limits(category TEXT PRIMARY KEY,daily_calls INTEGER NOT NULL)');
   }
   static String today()=>DateTime.now().toIso8601String().substring(0,10);
-  static Future<int> limit(PoetryStore store)async{
+  static Future<Map<String,int>> limits(PoetryStore store)async{
     await init(store);
-    final rows=await store.db.query('ai_limits',where:'id=1');
-    return rows.isEmpty?20:rows.first['daily_calls'] as int;
+    final legacy=await store.db.query('ai_limits',where:'id=1');
+    final inherited=legacy.isEmpty?null:legacy.first['daily_calls'] as int;
+    final rows=await store.db.query('ai_category_limits');
+    return {for(final c in defaults.keys)c:inherited??defaults[c]!,for(final r in rows)if(defaults.containsKey(r['category']))r['category'] as String:r['daily_calls'] as int};
   }
-  static Future<void> setLimit(PoetryStore store,int value)async{
-    if(value<0||value>1000)throw const FormatException('每日次数须为0至1000');
+  static Future<int> limit(PoetryStore store)async=>(await limits(store))['text']!;
+  static Future<void> setLimit(PoetryStore store,int value)=>setLimits(store,{for(final c in defaults.keys)c:value});
+  static Future<void> setLimits(PoetryStore store,Map<String,int> values)async{
+    if(values.keys.toSet().length!=defaults.length||!defaults.keys.every(values.containsKey)||values.values.any((v)=>v<0||v>1000))throw const FormatException('每类每日次数须为0至1000');
     await init(store);
-    await store.db.rawInsert('INSERT INTO ai_limits(id,daily_calls) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET daily_calls=excluded.daily_calls',[value]);
+    await store.db.transaction((txn)async{
+      for(final e in values.entries){
+        await txn.rawInsert('INSERT INTO ai_category_limits(category,daily_calls) VALUES(?,?) ON CONFLICT(category) DO UPDATE SET daily_calls=excluded.daily_calls',[e.key,e.value]);
+      }
+    });
+  }
+  static Future<int> remaining(PoetryStore store,String c)async{
+    final cap=(await limits(store))[c]!;
+    final used=(await store.db.rawQuery('SELECT COUNT(*) AS n FROM ai_requests WHERE day=? AND '+clause(c),[today()])).single['n'] as int;
+    return used>=cap?0:cap-used;
   }
   static Future<int> reserve(PoetryStore store,String kind,String model)async{
     await init(store);
     return store.db.transaction((txn)async{
-      final day=today();
-      final limits=await txn.query('ai_limits',where:'id=1');
-      final cap=limits.isEmpty?20:limits.first['daily_calls'] as int;
-      final count=(await txn.rawQuery('SELECT COUNT(*) AS n FROM ai_requests WHERE day=?',[day])).single['n'] as int;
+      final day=today(),c=category(kind);
+      final rows=await txn.query('ai_category_limits',where:'category=?',whereArgs:[c]);
+      final legacy=await txn.query('ai_limits',where:'id=1');
+      final cap=rows.isNotEmpty?rows.single['daily_calls'] as int:legacy.isNotEmpty?legacy.single['daily_calls'] as int:defaults[c]!;
+      final count=(await txn.rawQuery('SELECT COUNT(*) AS n FROM ai_requests WHERE day=? AND '+clause(c),[day])).single['n'] as int;
       if(count>=cap)throw const DailyLimitReached();
       return txn.insert('ai_requests',{'day':day,'kind':kind,'model':model,'state':'reserved'});
     });

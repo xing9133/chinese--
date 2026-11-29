@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -11,6 +12,9 @@ class CloudEmbedding {
   static const endpoint='https://api.siliconflow.cn/v1/embeddings';
   static const models=['BAAI/bge-m3','Pro/BAAI/bge-m3'];
   static const dimensions=1024;
+  static final cache=EmbeddingSessionCache();
+  String cacheId(String text)=>sha256.convert(utf8.encode(jsonEncode([endpoint,model,key.trim(),text.trim()]))).toString();
+  Int8List? cached(String text)=>cache.get(cacheId(text));
   static const _storage=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
   final String key,model;
   const CloudEmbedding(this.key,this.model);
@@ -25,9 +29,10 @@ class CloudEmbedding {
   }
   Future<void> save()async{
     validate();
+    cache.clear();
     await _storage.write(key:'cloud_embedding_v1',value:jsonEncode({'key':key.trim(),'model':model}));
   }
-  static Future<void> clear()=>_storage.delete(key:'cloud_embedding_v1');
+  static Future<void> clear()async{cache.clear();await _storage.delete(key:'cloud_embedding_v1');}
   static Int8List quantize(List<num> vector){
     if(vector.length!=dimensions||vector.any((v)=>!v.isFinite))throw const FormatException('向量维数或数值无效');
     // Mirror upstream float32 conversion before L2 normalization.
@@ -49,10 +54,12 @@ class CloudEmbedding {
     if(vector.length!=dimensions)throw const FormatException('Embedding向量不是1024维');
     return quantize(vector.cast<num>());
   }
-  Future<Int8List> embed(PoetryStore store,String query)async{
+  Future<Int8List> embed(PoetryStore store,String query,{bool forceNetwork=false})async{
     validate();
     final text=query.trim();
     if(text.isEmpty||text.runes.length>200)throw const FormatException('查询须为1–200字符');
+    final cacheKey=cacheId(text);
+    if(!forceNetwork){final hit=cache.get(cacheKey);if(hit!=null)return hit;}
     final id=await AiUsage.reserve(store,'query_embedding',model);
     final client=HttpClient()..connectionTimeout=const Duration(seconds:15);
     try{
@@ -73,6 +80,7 @@ class CloudEmbedding {
       })().timeout(const Duration(seconds:60),onTimeout:(){client.close(force:true);throw const SearchDiagnostic('E_TIMEOUT','硅基流动请求超时，请检查网络后重试');});
       final vector=parse(obj,model);
       await store.db.update('ai_requests',{'state':'response',...AiUsage.tokens((obj as Map)['usage'])},where:'id=?',whereArgs:[id]);
+      cache.put(cacheKey,vector);
       return vector;
     }catch(e){
       // Preserve the original error even if writing the usage log fails.
@@ -80,4 +88,28 @@ class CloudEmbedding {
       throw SearchDiagnostic.from(e,'云端Embedding');
     }finally{client.close(force:true);}
   }
+}
+
+// Memory only: no query text, credentials, or embeddings saved to disk or backups.
+class EmbeddingSessionCache{
+  EmbeddingSessionCache({this.capacity=64,this.ttl=const Duration(minutes:30),DateTime Function()? now}):_now=now??DateTime.now;
+  final int capacity;
+  final Duration ttl;
+  final DateTime Function() _now;
+  final _rows=<String,(DateTime,Int8List)>{};
+  Int8List? get(String key){
+    final row=_rows.remove(key);
+    if(row==null)return null;
+    final age=_now().difference(row.$1);
+    if(age.isNegative||age>=ttl)return null;
+    _rows[key]=row;
+    return Int8List.fromList(row.$2);
+  }
+  void put(String key,Int8List vector){
+    if(capacity<=0)return;
+    _rows.remove(key);
+    _rows[key]=(_now(),Int8List.fromList(vector));
+    while(_rows.length>capacity){_rows.remove(_rows.keys.first);}
+  }
+  void clear()=>_rows.clear();
 }

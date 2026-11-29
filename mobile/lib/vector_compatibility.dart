@@ -73,7 +73,7 @@ class VectorCompatibility {
     final fp=await LocalVectors.fingerprint();
     if(fp==null||samples.length!=3)throw StateError('本地向量库不可用');
     final scores=<double>[];
-    for(final sample in samples){scores.add(cosine(await config.embed(store,sample.text),sample.vector));}
+    for(final sample in samples){scores.add(cosine(await config.embed(store,sample.text,forceNetwork:true),sample.vector));}
     if(await LocalVectors.fingerprint()!=fp)throw StateError('检测期间向量库发生变化');
     final result=CompatibilityResult(scores);
     await storage.write(key:'vector_compatibility_v1:'+config.model,value:jsonEncode({'fingerprint':fp,'passed':result.passed,'date':DateTime.now().toIso8601String()}));

@@ -142,15 +142,16 @@ class _FreeSeekState extends State<FreeSeek>{
       final compatibility=await VectorCompatibility.status(config.model);
       if(!mounted)return;
       if(compatibility=='failed'){setState(()=>status='当前模型与预计算向量库的抽样兼容性测试未通过；请在BGE-M3设置重新检测，或改用本地关键词及AI全局寻诗。');return;}
-      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认BGE-M3寻诗'),content:Text('向硅基流动发送本次描述，可能计费一次；手机扫描 $count 条向量，不发送个人资料或诗库。将融合本地关键词结果。兼容性检测：$compatibility（passed=抽样通过，untested=尚未检测）；当前为实验性功能。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
+      final cached=config.cached(input);
+      final yes=cached!=null?true:await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认BGE-M3寻诗'),content:Text('向硅基流动发送本次描述，可能计费一次；手机扫描 $count 条向量，不发送个人资料或诗库。将融合本地关键词结果。兼容性检测：$compatibility（passed=抽样通过，untested=尚未检测）；当前为实验性功能。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
       if(yes!=true||!mounted)return;
       phase='云端Embedding';
-      setState(()=>status='生成云端查询向量…');
-      final vector=await config.embed(widget.store,input);
+      setState(()=>status=cached==null?'生成云端查询向量…':'命中会话向量缓存，无需联网…');
+      final vector=cached??await config.embed(widget.store,input);
       phase='本地向量扫描';
       if(mounted)setState(()=>status='云端向量生成成功，正在本地全库扫描…');
       final result=await HybridSearch.search(vector,input,onPhase:(p){phase=p;if(mounted)setState(()=>status='云端向量生成成功 · '+p+'…');});
-      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${HybridSearch.keywordWeight(input)<1?' · 长句语义优先':''}':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
+      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${cached!=null?' · 缓存命中（0次API）':''}${HybridSearch.keywordWeight(input)<1?' · 长句语义优先':''}':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
     }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI限额');}
     catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,phase).display+'；已提交的云端请求可能计费。');}
     finally{if(mounted)setState(()=>busy=false);}

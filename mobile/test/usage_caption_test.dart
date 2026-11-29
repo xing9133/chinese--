@@ -3,6 +3,12 @@ import 'package:poetry_atlas/ai_usage.dart';
 import 'package:poetry_atlas/caption_ai.dart';
 
 void main(){
+  test('AI quota buckets separate embedding, vision and text',(){
+    expect(AiUsage.category('query_embedding'),'embedding');
+    expect(AiUsage.category('vision_seek'),'vision');
+    expect(AiUsage.category('semantic_rerank'),'text');
+    expect(AiUsage.defaults,{'embedding':500,'text':100,'vision':30});
+  });
   test('reported token counts do not turn unknown values into zero',(){
     expect(AiUsage.tokens(null),isEmpty);
     expect(AiUsage.tokens({'prompt_tokens':12,'completion_tokens':-1,'total_tokens':'30'}),{'prompt_tokens':12});

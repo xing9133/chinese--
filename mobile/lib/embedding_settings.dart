@@ -44,7 +44,7 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     try{
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认测试云端向量'),content:const Text('向硅基流动发送固定测试句，可能产生API费用，计入本机每日AI限额。不发送收藏或日记。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('开始测试'))]));
       if(yes!=true||!mounted)return;
-      final vector=await config.embed(widget.store,'离别之后思念故乡和亲人');
+      final vector=await config.embed(widget.store,'离别之后思念故乡和亲人',forceNetwork:true);
       if(mounted)setState(()=>status='接口返回 ${vector.length} 维有效向量；尚未验证与预计算诗库向量的兼容性。');
     }on DailyLimitReached{if(mounted)setState(()=>status='已达每日调用限额');}
     catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,'云端Embedding').display);}
@@ -55,6 +55,8 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     try{config.validate();}catch(_){setState(()=>status='请先填写有效API Key');return;}
     setState(()=>busy=true);
     try{
+      final left=await AiUsage.remaining(widget.store,'embedding');
+      if(left<3){if(mounted)setState(()=>status='BGE-M3今日剩余 '+left.toString()+' 次；完整兼容性检测需要3次，请在AI用量与限额中调整。');return;}
       final samples=await VectorCompatibility.samples();
       if(!mounted)return;
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('检测预计算向量兼容性'),content:Text('使用本地诗库中 ${samples.length} 首公开古诗的原始向量输入文本逐首请求硅基流动；最多 ${samples.length} 次调用，可能计费。不发送个人资料。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('开始检测'))]));
@@ -86,6 +88,7 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     FilledButton(onPressed:busy?null:save,child:const Text('保存')),
     OutlinedButton(onPressed:busy?null:probe,child:const Text('测试1024维向量')),
     OutlinedButton(onPressed:busy?null:compatibility,child:const Text('检测与本地向量库兼容性')),
+    TextButton(onPressed:busy?null:(){CloudEmbedding.cache.clear();setState(()=>status='已清除本次运行中的查询向量缓存');},child:const Text('清除会话向量缓存')),
     OutlinedButton(onPressed:busy?null:offlineProbe,child:const Text('本地全库检索自检（不耗API）')),
     OutlinedButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>BenchmarkPage(store:widget.store))),child:const Text('语义检索质量评测')),
     TextButton(onPressed:busy?null:clear,child:const Text('清除密钥')),
