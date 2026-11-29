@@ -21,6 +21,57 @@ def preset_score(quote, title, words, classic=False):
     matched = {word for word in words if len(word) >= 2 and word in quote}
     return min(100, base + 4) if any(word in title for word in matched) else base
 
+# Only topics with measured gaps in V1.4 receive supplementary context candidates.
+CONTEXT_TOPICS = frozenset([
+  "面对流言",
+  "宽容待人",
+  "独善其身",
+  "思念父母",
+  "远行启程",
+  "等待时机",
+  "清晨闻鸟",
+  "坚持初心",
+  "共情与关怀",
+  "开心",
+  "自省反思",
+  "人生遗憾",
+  "期待",
+  "遭遇挫折",
+  "不争不抢",
+  "得失随缘",
+  "坚定信念",
+  "保持本心",
+  "山间花木",
+  "不舍",
+  "知足常乐",
+  "受到委屈",
+  "事业有成",
+  "感伤",
+  "山间访友",
+  "品茶"
+])
+SENTENCE = re.compile(r"[^。！？；\n]+[。！？；]?")
+
+def context_candidates(body, title, words, classic=False):
+    """Adjacent original sentences with independent matched terms.
+    No generated text, no single-word or title-only fallback.
+    """
+    previous = None
+    for m in SENTENCE.finditer(body):
+        text = m.group().strip()
+        terms = {w for w in words if len(w) >= 2 and w in text}
+        if previous and terms:
+            old, old_terms = previous
+            # Distinct, non-nested terms in adjacent sentences; don't count a
+            # longer word and its substring as two independent clues.
+            if any(x not in y and y not in x for x in old_terms for y in terms):
+                quote = body[old.start():m.end()].strip()
+                if len(quote) <= 500 and len(normalize(quote)) <= 120:
+                    score = preset_score(quote, title, words, classic)
+                    if score:
+                        yield score, quote
+        previous = (m, terms)
+
 def build(db, root, limit=50, threshold=65):
     records, topics = baseline(root)
     rules = json.loads((root / "mobile/assets/scene_rules.json").read_text(encoding="utf-8"))
@@ -35,6 +86,7 @@ def build(db, root, limit=50, threshold=65):
         quota = max(0, limit - len(known))
         authors = Counter()
         pool = []
+        context_pool = []
         if quota and words:
             clause = " OR ".join("instr(p.content,?)>0" for _ in words)
             sql = ("SELECT p.id,p.title,p.content,p.anthology,a.name,d.name FROM poems_zh_hans p "
@@ -54,22 +106,28 @@ def build(db, root, limit=50, threshold=65):
                 body="\n".join(parts)
                 if len(body)>500000: continue
                 best=None
-                for m in re.finditer(r"[^。！？；\n]+[。！？；]?",body):
+                for m in SENTENCE.finditer(body):
                     quote=m.group().strip()
                     if len(quote)>500: continue
                     score=preset_score(quote,title,words,bool(classic))
                     if score>=threshold and (best is None or score>best[0]):
                         best=(score,quote)
-                if best is None: continue
+                supplementary = None
+                if best is None and topic in CONTEXT_TOPICS:
+                    supplementary = max((item for item in context_candidates(body,title,words,bool(classic)) if item[0]>=threshold),default=None,key=lambda item:item[0])
+                if best is None and supplementary is None: continue
                 poem=dict(title=title,author=author,dynasty=dynasty,content=body)
                 ident=fingerprint(poem)
                 row=dict(poem,id=ident)
-                item=(best[0],upstream_id, best[1],row)
-                if len(pool)<limit*12: heapq.heappush(pool,item)
-                elif item[:2]>pool[0][:2]: heapq.heapreplace(pool,item)
+                chosen = best if best is not None else supplementary
+                destination = pool if best is not None else context_pool
+                item=(chosen[0],upstream_id,chosen[1],row)
+                if len(destination)<limit*12: heapq.heappush(destination,item)
+                elif item[:2]>destination[0][:2]: heapq.heapreplace(destination,item)
         selected=0
         quotes={normalize(records[i]["quote"]) for i in topics[topic]}
-        for score,_,quote,poem in sorted(pool,key=lambda x:(-x[0],x[1])):
+        ranked = sorted(pool,key=lambda x:(-x[0],x[1])) + sorted(context_pool,key=lambda x:(-x[0],x[1]))
+        for score,_,quote,poem in ranked:
             key=(poem["author"],poem["title"])
             if key in known or normalize(quote) in quotes or authors[key[0]]>=max(3,limit//5):
                 continue

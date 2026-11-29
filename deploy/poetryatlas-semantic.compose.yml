@@ -1,0 +1,27 @@
+# Run from the repository root: docker compose --env-file deploy/.env -f deploy/poetryatlas-semantic.compose.yml up -d --build
+# Host Ollama must already expose its local OpenAI-compatible endpoint to Docker.
+services:
+  poetry-semantic:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "1279"
+      TZ: Asia/Shanghai
+      DATA_RELEASE_URL: https://github.com/palemoky/chinese-poetry-api/releases/download/v0.8.0
+      EMBEDDING_API_URL: ${EMBEDDING_API_URL:-http://host.docker.internal:11434/v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      VECTORS_PATH: data/poetry-vectors.db
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_RPS: "2"
+      RATE_LIMIT_BURST: "4"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:1279:1279"
+    volumes:
+      - poetryatlas-semantic-v080:/app/data
+volumes:
+  poetryatlas-semantic-v080:

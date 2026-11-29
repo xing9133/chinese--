@@ -2,7 +2,7 @@ import json
 import sqlite3
 import unittest
 from pathlib import Path
-from poetryatlas.preset import build, preset_score
+from poetryatlas.preset import build, preset_score, context_candidates
 from poetryatlas.storage import fingerprint
 
 class PresetTests(unittest.TestCase):
@@ -12,6 +12,18 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(preset_score(quote,'夜读书',['读书']),68)
         self.assertEqual(preset_score('春风又绿江南岸。','夜读书',['读书']),0)
         self.assertEqual(preset_score('□□读书。','夜读书',['读书']),0)
+
+    def test_context_requires_independent_adjacent_terms_and_exact_source(self):
+        body='夜深独坐。\n寒灯照影。\n窗前风雨。'
+        rows=list(context_candidates(body,'无题',['独坐','寒灯']))
+        self.assertEqual(len(rows),1)
+        score,quote=rows[0]
+        self.assertIn(quote,body)
+        self.assertGreaterEqual(score,65)
+        self.assertEqual(list(context_candidates(body,'无题',['独坐'])),[])
+        self.assertEqual(list(context_candidates('寒灯独坐。寒灯未灭。','无题',['寒灯'])),[])
+        self.assertEqual(list(context_candidates('寒灯照影。春风入户。独坐无言。','无题',['独坐','寒灯'])),[])
+        self.assertEqual(list(context_candidates('□□独坐。寒灯照影。','无题',['独坐','寒灯'])),[])
 
     def test_rules_are_in_sync(self):
         root=Path(__file__).resolve().parent.parent
