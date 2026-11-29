@@ -126,7 +126,7 @@ class _FreeSeekState extends State<FreeSeek>{
     }catch(e){if(mounted)setState((){rows=[];status=e is StateError?e.message.toString():'语义检索失败，请检查服务地址、网络及完整诗库。';});}
     finally{if(mounted)setState(()=>busy=false);}
   }
-  Future<void> vectorSeek()async{
+  Future<void> vectorSeek({bool guided=false})async{
     if(busy||voiceActive)return;
     final input=query.text.trim();
     if(input.isEmpty||input.runes.length>200){setState(()=>status='请输入1–200字符的描述');return;}
@@ -143,7 +143,12 @@ class _FreeSeekState extends State<FreeSeek>{
       if(!mounted)return;
       if(compatibility=='failed'){setState(()=>status='当前模型与预计算向量库的抽样兼容性测试未通过；请在BGE-M3设置重新检测，或改用本地关键词及AI全局寻诗。');return;}
       final cached=config.cached(input);
-      final yes=cached!=null?true:await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认BGE-M3寻诗'),content:Text('向硅基流动发送本次描述，可能计费一次；手机扫描 $count 条向量，不发送个人资料或诗库。将融合本地关键词结果。兼容性检测：$compatibility（passed=抽样通过，untested=尚未检测）；当前为实验性功能。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
+      final textConfig=guided?await ProviderConfig.load():null;
+      if(!mounted)return;
+      if(guided&&textConfig==null){setState(()=>status='请先配置DeepSeek或兼容文本模型；也可直接使用BGE-M3融合寻诗。');return;}
+      final textAvailable=guided&&await AiUsage.remaining(widget.store,'text')>0;
+      if(!mounted)return;
+      final yes=cached!=null&&!guided?true:await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(guided?'确认一键智能寻诗':'确认BGE-M3寻诗'),content:Text((cached==null?'将本次描述发送至硅基流动生成查询向量，最多一次请求。':'已命中查询缓存，不请求向量接口。')+' 手机扫描 $count 条向量并融合关键词结果。'+(guided?(textAvailable?' 随后将描述及前20首已核验候选（每首最多600字）发送至 '+textConfig!.endpoint.host+'，最多一次文本AI请求，用于排序和原文摘句推荐。':' 文本AI今日额度不足，本次仅返回BGE-M3结果。'):'')+' 不读取日记或收藏。兼容性：$compatibility。网络请求可能计费。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
       if(yes!=true||!mounted)return;
       phase='云端Embedding';
       setState(()=>status=cached==null?'生成云端查询向量…':'命中会话向量缓存，无需联网…');
@@ -152,6 +157,23 @@ class _FreeSeekState extends State<FreeSeek>{
       if(mounted)setState(()=>status='云端向量生成成功，正在本地全库扫描…');
       final result=await HybridSearch.search(vector,input,onPhase:(p){phase=p;if(mounted)setState(()=>status='云端向量生成成功 · '+p+'…');});
       if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${cached!=null?' · 缓存命中（0次API）':''}${HybridSearch.keywordWeight(input)<1?' · 长句语义优先':''}':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
+      if(guided&&mounted&&result.rows.length>=2){
+        if(!textAvailable){
+          setState(()=>status+='；文本AI额度不足，保留初始结果。');
+        }else{
+          final previousStatus=status;
+          setState(()=>status='本地候选已核验，正在进行AI情境排序及摘句推荐…');
+          try{
+            final enhanced=await SemanticRerank.guided(widget.store,textConfig!,input,result.rows);
+            if(mounted)setState((){
+              rows=enhanced;reranked=true;
+              final annotated=enhanced.where((r)=>r.containsKey('recommended_quote')).length;
+              status='智能寻诗完成 · 已重排前 '+(result.rows.length<20?result.rows.length:20).toString()+' 首 · '+annotated.toString()+' 条原文摘句及AI推荐理由'+(result.keywordWarning==null?'':'；关键词部分失败，使用核验向量候选');
+            });
+          }on DailyLimitReached{if(mounted)setState(()=>status=previousStatus+'；文本AI额度不足，原结果保留。');}
+          catch(_){if(mounted)setState(()=>status=previousStatus+'；AI重排或输出核验失败，原结果保留；已提交请求可能计费。');}
+        }
+      }
     }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI限额');}
     catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,phase).display+'；已提交的云端请求可能计费。');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -184,7 +206,8 @@ class _FreeSeekState extends State<FreeSeek>{
     ]),
     Card(child:ListTile(title:const Text('云端 BGE-M3 设置'),subtitle:const Text('无需自建服务器；配置独立Embedding API Key'),trailing:const Icon(Icons.chevron_right),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EmbeddingSettings(store:widget.store))))),
     Card(child:ListTile(title:const Text('本地向量库管理'),subtitle:const Text('一次下载约198 MB；需先安装完整诗库'),trailing:const Icon(Icons.download),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>VectorDownloadPage(store:widget.store))))),
-    FilledButton.icon(onPressed:busy||voiceActive?null:vectorSeek,icon:const Icon(Icons.manage_search),label:const Text('BGE-M3融合寻诗（实验性）')),
+    FilledButton.icon(onPressed:busy||voiceActive?null:()=>vectorSeek(guided:true),icon:const Icon(Icons.auto_awesome),label:const Text('一键智能寻诗 · BGE-M3 + 文本AI')),
+    OutlinedButton.icon(onPressed:busy||voiceActive?null:()=>vectorSeek(),icon:const Icon(Icons.manage_search),label:const Text('BGE-M3融合寻诗（实验性）')),
     ExpansionTile(title:const Text('备用自定义语义服务（实验性）'),subtitle:const Text('用户实测公开诗泉的两种语义路由均不存在；仅在配置其他可用服务后尝试'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
     if(canRerank)Wrap(spacing:8,children:[
       FilledButton.tonalIcon(onPressed:busy||voiceActive||reranked?null:rerank,icon:const Icon(Icons.sort),label:const Text('AI精准重排')),
@@ -192,7 +215,14 @@ class _FreeSeekState extends State<FreeSeek>{
     ]),
     if(busy)const LinearProgressIndicator(),
     Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(status)),
-    for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Text('${row['retrieval']??''}\n${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),onTap:()=>widget.openPoem(row))),
+    for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(row['retrieval']?.toString()??''),
+      if(row['recommended_quote'] is String)...[
+        const Text('推荐摘句 · 原文核验'),
+        Text(row['recommended_quote'] as String,style:const TextStyle(fontSize:19,height:1.6)),
+        Text('AI推荐理由：${row['ai_recommendation_reason']}',style:Theme.of(context).textTheme.bodySmall),
+      ]else Text('${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),
+    ]),onTap:()=>widget.openPoem(row))),
   ]));
 }
 

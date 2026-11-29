@@ -19,6 +19,28 @@ void main(){
     }
     expect(()=>SemanticRerank.validate({'items':[]},input),throwsFormatException);
   });
+  test('guided notes preserve source text and discard invented or non-visible quotations',(){
+    final input=<Map<String,Object?>>[
+      {'id':'a','content':'真实原文甲，清风明月。'},
+      {'id':'b','content':'真实原文乙，春水悠悠。'},
+    ];
+    final result=SemanticRerank.validateGuided({'order':[1,0],'recommendations':[
+      {'index':1,'quote':'春水悠悠。','reason':'思念友人','content':'编造正文'},
+      {'index':0,'quote':'不存在的诗句','reason':'无关'},
+    ]},input);
+    expect(result.first['id'],'b');
+    expect(result.first['content'],input[1]['content']);
+    expect(result.first['recommended_quote'],'春水悠悠。');
+    expect(result.first['ai_recommendation_reason'],'思念友人');
+    expect(result.last.containsKey('recommended_quote'),isFalse);
+    expect(input[1].containsKey('recommended_quote'),isFalse);
+    expect(()=>SemanticRerank.validateGuided({'order':[1,0],'recommendations':[{'index':8,'quote':'无','reason':'无'}]},input),throwsFormatException);
+  });
+  test('guided excerpts must occur in the visible prefix',(){
+    final input=<Map<String,Object?>>[{'id':'a','content':List.filled(600,'山').join()+'不可见诗句'},{'id':'b','content':'江水悠悠'}];
+    final result=SemanticRerank.validateGuided({'order':[0,1],'recommendations':[{'index':0,'quote':'不可见诗句','reason':'测试'}]},input);
+    expect(result.first.containsKey('recommended_quote'),isFalse);
+  });
   test('payload is bounded and excludes personal metadata',(){
     final longRow={...rows.first,'content':List.filled(601,'山').join(),'journal':'private','reason':'private'};
     final p=SemanticRerank.payload([longRow,...rows.skip(1)]);

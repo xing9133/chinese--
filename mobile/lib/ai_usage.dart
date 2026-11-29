@@ -84,8 +84,8 @@ Future<Map<String,dynamic>> trackedCompletion(PoetryStore store,{required Uri en
       final request=await client.postUrl(endpoint);
       request.followRedirects=false;
       request.headers.set(HttpHeaders.authorizationHeader,'Bearer $key');
-      request.headers.contentType=ContentType.json;
-      request.write(jsonEncode({'model':model,'messages':messages,'max_tokens':maxTokens}));
+      request.headers.contentType=ContentType('application','json',charset:'utf-8');
+      request.add(utf8.encode(jsonEncode({'model':model,'messages':messages,'max_tokens':maxTokens})));
       final res=await request.close();
       if(res.statusCode!=200)throw HttpException('HTTP ${res.statusCode}');
       final bytes=<int>[];
