@@ -1,6 +1,9 @@
 package io.poetryatlas.poetry_atlas
 
 import android.database.sqlite.SQLiteDatabase
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import com.github.luben.zstd.ZstdInputStream
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -110,6 +113,25 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"poetryatlas/release").setMethodCallHandler { call,result ->
+            try {
+                when(call.method) {
+                    "appInfo" -> {
+                        val info=packageManager.getPackageInfo(packageName,0)
+                        @Suppress("DEPRECATION")
+                        val code=if(Build.VERSION.SDK_INT>=28) info.longVersionCode else info.versionCode.toLong()
+                        result.success(mapOf("name" to (info.versionName?:"unknown"),"code" to code))
+                    }
+                    "openRelease" -> {
+                        val tag=call.argument<String>("tag")?:""
+                        require(tag.matches(Regex("poetryatlas-v[0-9]+\\.[0-9]+\\.[0-9]+-build[0-9]+")))
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/xing9133/chinese--/releases/tag/"+tag)))
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch(e:Exception){result.error("RELEASE_ERROR","无法读取版本或打开发布页面",null)}
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"poetryatlas/vectors").setMethodCallHandler { call,result ->
             if(call.method !in setOf("decompress","verify","rank")) result.notImplemented()
             else worker.execute {

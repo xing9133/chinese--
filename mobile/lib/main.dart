@@ -22,6 +22,7 @@ import 'recitation.dart';
 import 'vision_page.dart';
 import 'backup_page.dart';
 import 'profile_page.dart';
+import 'release_update.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -164,6 +165,8 @@ class _HomeState extends State<Home> {
         },icon:const Icon(Icons.cloud_download_outlined),label:const Text('下载并导入诗词库')),
         FilledButton.icon(onPressed:importing?null:importCorpus,icon:const Icon(Icons.download),label:Text(importing?'正在导入…':'导入诗词 JSONL')),
         OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings),label:const Text('AI接口设置')),
+        const Divider(),
+        ListTile(leading:const Icon(Icons.system_update_alt),title:const Text('版本信息与检查更新'),subtitle:const Text('仅手动联网检查诗境正式发布版本'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ReleaseUpdatePage()))),
         const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('原文、收藏及笔记保存在设备本地。AI寻诗需主动确认联网和费用。')),
       ]),
     ];

@@ -1,6 +1,11 @@
 name: PoetryAtlas Android APK
 on:
   workflow_dispatch:
+    inputs:
+      signed_release:
+        description: 'Build signed release APK (requires owner signing secrets; no publication)'
+        type: boolean
+        default: false
   push:
     paths:
       - 'mobile/**'
@@ -129,5 +134,46 @@ jobs:
         with:
           name: PoetryAtlas-android-debug
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build release-mode APK for explicit signing request
+        if: github.event_name == 'workflow_dispatch' && inputs.signed_release == true
+        working-directory: mobile
+        run: flutter build apk --release
+      - name: Sign and verify release APK (owner key)
+        if: github.event_name == 'workflow_dispatch' && inputs.signed_release == true
+        env:
+          SIGNING_KEY_B64: ${{ secrets.POETRYATLAS_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASS: ${{ secrets.POETRYATLAS_STORE_PASSWORD }}
+          SIGNING_KEY_PASS: ${{ secrets.POETRYATLAS_KEY_PASSWORD }}
+          SIGNING_ALIAS: ${{ secrets.POETRYATLAS_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in SIGNING_KEY_B64 SIGNING_STORE_PASS SIGNING_KEY_PASS SIGNING_ALIAS; do
+            if [ -z "${!name}" ]; then echo "Missing signing secret: $name" >&2; exit 1; fi
+          done
+          keydir=$(mktemp -d "$RUNNER_TEMP/poetry-sign.XXXXXX")
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s' "$SIGNING_KEY_B64" | base64 -d > "$keydir/owner.p12"
+          keytool -exportcert -keystore "$keydir/owner.p12" -storepass:env SIGNING_STORE_PASS -alias "$SIGNING_ALIAS" -file "$keydir/owner.der"
+          expected=$(sha256sum "$keydir/owner.der" | cut -d' ' -f1)
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -x "$apksigner"
+          mkdir -p signed
+          "$apksigner" sign --ks "$keydir/owner.p12" --ks-type PKCS12 --ks-key-alias "$SIGNING_ALIAS" --ks-pass env:SIGNING_STORE_PASS --key-pass env:SIGNING_KEY_PASS --out signed/PoetryAtlas-android-release.apk mobile/build/app/outputs/flutter-apk/app-release.apk
+          "$apksigner" verify --verbose --print-certs signed/PoetryAtlas-android-release.apk > signed/signature.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signed/signature.txt | tr '[:upper:]' '[:lower:]')
+          test "$actual" = "$expected"
+          (cd signed && sha256sum PoetryAtlas-android-release.apk > SHA256SUMS.txt)
+          echo "Owner certificate SHA-256: $actual" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload verified signed APK
+        if: github.event_name == 'workflow_dispatch' && inputs.signed_release == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoetryAtlas-signed-release-candidate
+          path: signed/
           if-no-files-found: error
           retention-days: 14
