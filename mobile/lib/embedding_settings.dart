@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'cloud_embedding.dart';
+import 'search_diagnostics.dart';
 import 'vector_compatibility.dart';
 import 'benchmark_page.dart';
 import 'ai_usage.dart';
@@ -44,7 +45,7 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
       final vector=await config.embed(widget.store,'离别之后思念故乡和亲人');
       if(mounted)setState(()=>status='接口返回 ${vector.length} 维有效向量；尚未验证与预计算诗库向量的兼容性。');
     }on DailyLimitReached{if(mounted)setState(()=>status='已达每日调用限额');}
-    catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'向量接口测试失败，请检查模型、密钥与网络。');}
+    catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,'云端Embedding').display);}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> compatibility()async{
@@ -59,7 +60,7 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
       final result=await VectorCompatibility.check(widget.store,config,samples);
       if(mounted)setState(()=>status='抽样兼容性：${result.passed?'通过':'未通过'} · 余弦相似度 ${result.scores.map((x)=>x.toStringAsFixed(3)).join(' / ')}。0.90为实验性阈值，不代表全库检索质量。');
     }on DailyLimitReached{if(mounted)setState(()=>status='每日限额不足，未完成兼容性检测');}
-    catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'兼容性检测未完成；请检查资源、网络、模型和密钥。');}
+    catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,'兼容性检测').display);}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override void dispose(){keyText.dispose();super.dispose();}

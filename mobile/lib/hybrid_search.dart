@@ -42,13 +42,15 @@ class HybridSearch {
     final parts=q.split(RegExp(r'[\s，。；、！？,.!?;：:]+')).map((s)=>s.trim()).where((s)=>s.runes.length>=2&&s.runes.length<=16);
     return <String>{q,...parts}.take(4).toList();
   }
-  static Future<HybridResult> search(Int8List vector,String input)async{
-    final vectors=await LocalVectors.search(vector,limit:100);
+  static Future<HybridResult> search(Int8List vector,String input,{void Function(String)? onPhase})async{
+    final vectors=await LocalVectors.search(vector,limit:100,onPhase:onPhase);
+    onPhase?.call('向量候选排序');
     final ranked=List<Map<String,Object?>>.of(vectors)..sort((a,b){
       double score(Map<String,Object?> r)=>(r['vector_score'] as int)/16129+((r['classic'] as int? ??0)>0?0.05:0);
       final c=score(b).compareTo(score(a));
       return c!=0?c:(a['upstream_id'] as int).compareTo(b['upstream_id'] as int);
     });
+    onPhase?.call('本地关键词检索');
     final db=await UpstreamCorpus.open();
     if(db==null)throw StateError('原始诗库不可用');
     final keywords=<Map<String,Object?>>[];
@@ -60,6 +62,7 @@ class HybridSearch {
         }
       }
     }finally{await db.close();}
+    onPhase?.call('融合排序');
     return HybridResult(fuse(ranked,keywords),ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords);
   }
 }

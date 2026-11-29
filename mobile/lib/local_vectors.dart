@@ -101,16 +101,18 @@ class LocalVectors {
       if(await file.exists())await file.delete();
     }finally{_busy=false;}
   }
-  static Future<List<Map<String,Object?>>> search(Int8List vector,{int limit=30})async{
+  static Future<List<Map<String,Object?>>> search(Int8List vector,{int limit=30,void Function(String)? onPhase})async{
     if(_busy)throw StateError('向量库正在使用');
     if(vector.length!=1024||limit<1||limit>100)throw const FormatException('向量检索参数无效');
     _busy=true;
     try{
       final state=await _state();
       if(state==null)throw StateError('请先安装并核验向量库');
+      onPhase?.call('Android原生向量扫描');
       final hits=await _channel.invokeListMethod<dynamic>('rank',{'vector':await path(),'query':Uint8List.view(vector.buffer,vector.offsetInBytes,vector.lengthInBytes),
         'count':state['count'],'fingerprint':state['fingerprint'],'limit':limit});
       if(hits==null)throw const FormatException('向量结果无效');
+      onPhase?.call('候选作品原文核验');
       final db=await UpstreamCorpus.open();
       if(db==null)throw StateError('原始诗库不可用');
       try{

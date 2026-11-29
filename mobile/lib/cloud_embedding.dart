@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'ai_usage.dart';
 import 'store.dart';
+import 'search_diagnostics.dart';
 
 class CloudEmbedding {
   static const endpoint='https://api.siliconflow.cn/v1/embeddings';
@@ -38,12 +39,14 @@ class CloudEmbedding {
     return Int8List.fromList(v.map((x)=>(x/norm*127).round().clamp(-127,127).toInt()).toList());
   }
   static Int8List parse(Object? obj,String requestedModel){
-    if(obj is! Map||obj['model']!=requestedModel||obj['data'] is! List)throw const FormatException('Embedding响应或模型标识不匹配');
+    if(obj is! Map||obj['data'] is! List)throw const FormatException('Embedding响应结构不匹配');
+    if(obj['model']!=requestedModel)throw const FormatException('Embedding模型标识不匹配');
     final data=obj['data'] as List;
     if(data.length!=1||data.single is! Map)throw const FormatException('应只返回一个查询向量');
     final row=data.single as Map;
     final vector=row['embedding'];
-    if(row['index']!=0||vector is! List||vector.length!=dimensions||vector.any((x)=>x is! num))throw const FormatException('Embedding向量结构不匹配');
+    if(row['index']!=0||vector is! List||vector.any((x)=>x is! num))throw const FormatException('Embedding向量结构不匹配');
+    if(vector.length!=dimensions)throw const FormatException('Embedding向量不是1024维');
     return quantize(vector.cast<num>());
   }
   Future<Int8List> embed(PoetryStore store,String query)async{
@@ -57,23 +60,24 @@ class CloudEmbedding {
         final req=await client.postUrl(Uri.parse(endpoint));
         req.followRedirects=false;
         req.headers.set(HttpHeaders.authorizationHeader,'Bearer ${key.trim()}');
-        req.headers.contentType=ContentType.json;
-        req.write(jsonEncode({'model':model,'input':text,'encoding_format':'float'}));
+        req.headers.contentType=ContentType('application','json',charset:'utf-8');
+        req.add(utf8.encode(jsonEncode({'model':model,'input':text,'encoding_format':'float'})));
         final res=await req.close();
-        if(res.statusCode!=200)throw StateError('Embedding请求失败（HTTP ${res.statusCode}）');
+        if(res.statusCode!=200)throw SearchDiagnostic.http(res.statusCode);
         final bytes=<int>[];
         await for(final chunk in res){
           if(bytes.length+chunk.length>512*1024)throw const FormatException('向量响应过大');
           bytes.addAll(chunk);
         }
         return jsonDecode(utf8.decode(bytes));
-      })().timeout(const Duration(seconds:60),onTimeout:(){client.close(force:true);throw const HttpException('向量请求超时');});
+      })().timeout(const Duration(seconds:60),onTimeout:(){client.close(force:true);throw const SearchDiagnostic('E_TIMEOUT','硅基流动请求超时，请检查网络后重试');});
       final vector=parse(obj,model);
       await store.db.update('ai_requests',{'state':'response',...AiUsage.tokens((obj as Map)['usage'])},where:'id=?',whereArgs:[id]);
       return vector;
-    }catch(_){
-      await store.db.update('ai_requests',{'state':'unknown'},where:'id=?',whereArgs:[id]);
-      rethrow;
+    }catch(e){
+      // Preserve the original error even if writing the usage log fails.
+      try{await store.db.update('ai_requests',{'state':'unknown'},where:'id=?',whereArgs:[id]);}catch(_){/* reserved attempt remains counted */}
+      throw SearchDiagnostic.from(e,'云端Embedding');
     }finally{client.close(force:true);}
   }
 }

@@ -6,6 +6,7 @@ import 'store.dart';
 import 'semantic_service.dart';
 import 'embedding_settings.dart';
 import 'cloud_embedding.dart';
+import 'search_diagnostics.dart';
 import 'local_vectors.dart';
 import 'hybrid_search.dart';
 import 'vector_compatibility.dart';
@@ -130,6 +131,7 @@ class _FreeSeekState extends State<FreeSeek>{
     final input=query.text.trim();
     if(input.isEmpty||input.runes.length>200){setState(()=>status='请输入1–200字符的描述');return;}
     setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;rows=[];status='检查本地资源';});
+    String phase='配置与资源检查';
     try{
       final config=await CloudEmbedding.load();
       if(!mounted)return;
@@ -142,13 +144,15 @@ class _FreeSeekState extends State<FreeSeek>{
       if(compatibility=='failed'){setState(()=>status='当前模型与预计算向量库的抽样兼容性测试未通过；请在BGE-M3设置重新检测，或改用本地关键词及AI全局寻诗。');return;}
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认BGE-M3寻诗'),content:Text('向硅基流动发送本次描述，可能计费一次；手机扫描 $count 条向量，不发送个人资料或诗库。将融合本地关键词结果。兼容性检测：$compatibility（passed=抽样通过，untested=尚未检测）；当前为实验性功能。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
       if(yes!=true||!mounted)return;
+      phase='云端Embedding';
       setState(()=>status='生成云端查询向量…');
       final vector=await config.embed(widget.store,input);
-      if(mounted)setState(()=>status='本地全库扫描…');
-      final result=await HybridSearch.search(vector,input);
+      phase='本地向量扫描';
+      if(mounted)setState(()=>status='云端向量生成成功，正在本地全库扫描…');
+      final result=await HybridSearch.search(vector,input,onPhase:(p){phase=p;if(mounted)setState(()=>status='云端向量生成成功 · '+p+'…');});
       if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status='BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首';});
     }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI限额');}
-    catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'向量检索失败，请检查密钥、网络或资源；请求可能已计费。');}
+    catch(e){if(mounted)setState(()=>status=SearchDiagnostic.from(e,phase).display+'；已提交的云端请求可能计费。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> rerank()async{
