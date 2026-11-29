@@ -2,7 +2,7 @@ import json
 import sqlite3
 import unittest
 from pathlib import Path
-from poetryatlas.preset import build, preset_score, context_candidates
+from poetryatlas.preset import build, preset_score, context_candidates, choose_priority
 from poetryatlas.storage import fingerprint
 
 class PresetTests(unittest.TestCase):
@@ -24,6 +24,16 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(list(context_candidates('寒灯独坐。寒灯未灭。','无题',['寒灯'])),[])
         self.assertEqual(list(context_candidates('寒灯照影。春风入户。独坐无言。','无题',['独坐','寒灯'])),[])
         self.assertEqual(list(context_candidates('□□独坐。寒灯照影。','无题',['独坐','寒灯'])),[])
+
+    def test_priority_is_globally_distinct_balanced_and_not_new_content(self):
+        originals={"a":{"author":"甲","content":"长夜读书心未休，寒灯照影。"},"b":{"author":"乙","content":"春日登山望远，清风入怀。"},"c":{"author":"丙","content":"长夜读书心未休，寒灯照影。"}}
+        rows=[{"topic":"甲题","source_id":"a","quote":originals["a"]["content"],"score":80},{"topic":"乙题","source_id":"c","quote":originals["c"]["content"],"score":80},{"topic":"乙题","source_id":"b","quote":originals["b"]["content"],"score":75}]
+        keys,counts=choose_priority(rows,originals,{},target=10)
+        self.assertEqual(len(keys),2)
+        self.assertEqual(counts,{"甲题":1,"乙题":1})
+        keys,_=choose_priority(rows,originals,{"old":{"quote":originals["a"]["content"]}})
+        self.assertEqual(keys,{("乙题","b")})
+        self.assertNotIn("priority",rows[0])
 
     def test_rules_are_in_sync(self):
         root=Path(__file__).resolve().parent.parent

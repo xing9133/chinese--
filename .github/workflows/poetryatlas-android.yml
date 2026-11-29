@@ -59,6 +59,15 @@ jobs:
           from pathlib import Path
           p=json.loads(Path("mobile/assets/bundled_preset.json").read_text())
           assert p["records"] and len(p["coverage"])==150
+          from poetryatlas.curate import normalize
+          from poetryatlas.featured import baseline
+          selected=[r for r in p["records"] if r.get("priority")==1]
+          baseline_records,_=baseline(Path.cwd())
+          base_quotes={normalize(r["quote"]) for r in baseline_records.values()}
+          selected_quotes={normalize(r["quote"]) for r in selected}
+          assert len(selected_quotes)==len(selected) and not base_quotes.intersection(selected_quotes)
+          assert len(base_quotes|selected_quotes)>=1500, "Priority excerpt goal not met; do not ship inflated counts"
+          print("Priority distinct baseline + automatic:",len(base_quotes|selected_quotes))
           assets=Path("mobile/assets")
           files=[assets/"bundled_preset.json", *sorted(assets.glob("anthology_*.json"))]
           assert len(files)==5
@@ -66,6 +75,7 @@ jobs:
           (assets/"bundled_manifest.json").write_text(json.dumps(manifest,separators=(",",":")),encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
               print("### Bundled preset coverage", file=f)
+              print(f"Priority unique excerpts: {len(selected_quotes)}; baseline + priority unique: {len(base_quotes|selected_quotes)}",file=f)
               print(f"Added associations: {len(p['records'])}; distinct originals: {len(p['originals'])}",file=f)
               print("| Topic | Existing | Added | Total |",file=f)
               print("|---|---:|---:|---:|",file=f)

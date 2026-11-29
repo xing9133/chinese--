@@ -72,6 +72,46 @@ def context_candidates(body, title, words, classic=False):
                         yield score, quote
         previous = (m, terms)
 
+def choose_priority(rows, originals, baseline_records, target=1500, per_topic=15):
+    """Choose globally distinct priority excerpts from verified existing rows.
+    Not a new association, not human approval, not a change to the preset threshold.
+    Round-robin topics, prefer concise complete excerpts and high scores.
+    """
+    seen={normalize(r["quote"]) for r in baseline_records.values()}
+    groups={}
+    def order(r):
+        q=r["quote"]
+        n=len(normalize(q))
+        return (-int(8<=n<=40 and q.endswith(("。","！","？"))),-r["score"],abs(n-14),r["source_id"])
+    for r in rows:
+        p=originals[r["source_id"]]
+        q=r["quote"]
+        if q not in p["content"] or not 8<=len(normalize(q))<=60 or any(c in q for c in "□�"):
+            continue
+        groups.setdefault(r["topic"],[]).append(r)
+    for items in groups.values():items.sort(key=order)
+    positions={t:0 for t in groups}
+    counts=Counter()
+    authors={}
+    selected=set()
+    while len(selected)<target:
+        changed=False
+        for t,items in groups.items():
+            if counts[t]>=per_topic:continue
+            while positions[t]<len(items):
+                r=items[positions[t]];positions[t]+=1
+                q=normalize(r["quote"])
+                author=originals[r["source_id"]]["author"]
+                used=authors.setdefault(t,Counter())
+                if q in seen or used[author]>=3:continue
+                seen.add(q);used[author]+=1;counts[t]+=1
+                selected.add((t,r["source_id"]))
+                changed=True
+                break
+            if len(selected)>=target:break
+        if not changed:break
+    return selected,dict(counts)
+
 def build(db, root, limit=50, threshold=65):
     records, topics = baseline(root)
     rules = json.loads((root / "mobile/assets/scene_rules.json").read_text(encoding="utf-8"))
@@ -138,8 +178,12 @@ def build(db, root, limit=50, threshold=65):
             if selected>=quota: break
         counts[topic]=dict(existing=len(known)-selected,added=selected,total=len(known),target=limit)
         print(topic,counts[topic],flush=True)
+    selected,priority_by_topic=choose_priority(output,originals,records)
+    for r in output:
+        r["priority"]=int((r["topic"],r["source_id"]) in selected)
     return dict(format="poetryatlas-bundled-preset",version=1,mode="automatic_unreviewed",
-                records=output,originals=list(originals.values()),coverage=counts)
+                records=output,originals=list(originals.values()),coverage=counts,
+                priority={"mode":"automatic_unreviewed","target":1500,"distinct":len(selected),"by_topic":priority_by_topic})
 
 def main():
     p=argparse.ArgumentParser()
@@ -158,6 +202,7 @@ def main():
     Path(a.output).write_text(raw,encoding="utf-8")
     print(json.dumps({"added":len(result["records"]),"distinct_originals":len(result["originals"]),
                       "topics_at_target":sum(x["total"]>=a.limit for x in result["coverage"].values()),
+                      "priority":result["priority"],
                       "sha256":hashlib.sha256(raw.encode()).hexdigest()},ensure_ascii=False))
 
 if __name__=="__main__": main()

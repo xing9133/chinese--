@@ -30,7 +30,8 @@ class _SceneBrowserState extends State<SceneBrowser>{
     return Scaffold(appBar:AppBar(title:const Text('人生百境')),body:ListView(padding:const EdgeInsets.all(16),children:[
       Text('以诗观人生',style:Theme.of(context).textTheme.headlineSmall),
       Text('${sceneGroups.length}类 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.length)}种生活情境 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.fold<int>(0,(m,s)=>m+s.ids.length+BundledPreset.topicCount(s.name)))}条主题摘句关联，无需联网'),
-      Text('基础精选 ${classics.length} 条 · 自动精选 ${BundledPreset.count} 条关联（未人工审核）'),
+      Text('基础精选 ${classics.length} 条 · 优先精选新增 ${BundledPreset.priorityCount} 条（自动筛选）'),
+      Text('扩展推荐共 ${BundledPreset.count} 条自动关联，含优先精选，不重复累加。'),
       const SizedBox(height:12),
       TextField(onChanged:(s)=>setState(()=>filter=s.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'搜索心境、诗人或名句')),
       const SizedBox(height:12),
@@ -42,7 +43,7 @@ class _SceneBrowserState extends State<SceneBrowser>{
       for(final group in shown)...[
         Padding(padding:const EdgeInsets.only(top:20,bottom:8),child:Text(group.name,style:Theme.of(context).textTheme.titleLarge)),
         for(final scene in group.scenes)
-          Card(child:ListTile(title:Text(scene.name),subtitle:Text('${scene.ids.length+BundledPreset.topicCount(scene.name)}条摘句关联 · 基础 ${scene.ids.length} + 自动 ${BundledPreset.topicCount(scene.name)}\n${classics[scene.ids.first]!.quote}',maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneDetail(scene:scene,store:widget.store,openPoem:widget.openPoem,openSearch:widget.openSearch))))),
+          Card(child:ListTile(title:Text(scene.name),subtitle:Text('${scene.ids.length+BundledPreset.topicCount(scene.name)}条摘句关联 · 基础 ${scene.ids.length} + 自动 ${BundledPreset.topicCount(scene.name)}（其中优先 ${BundledPreset.priorityFor(scene.name)}）\n${classics[scene.ids.first]!.quote}',maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneDetail(scene:scene,store:widget.store,openPoem:widget.openPoem,openSearch:widget.openSearch))))),
       ],
       if(shown.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('未找到预设主题，可使用自由寻诗。')),
       OutlinedButton.icon(onPressed:()=>widget.openSearch(filter),icon:const Icon(Icons.search),label:const Text('更多情境 · 自由寻诗')),
@@ -94,9 +95,9 @@ class SceneDetail extends StatelessWidget{
       if(!snapshot.hasData)return const LinearProgressIndicator();
       final rows=snapshot.data!;
       if(rows.isEmpty)return const SizedBox.shrink();
-      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text('内置自动精选 · ${rows.length}首（未人工审核）',style:Theme.of(context).textTheme.titleLarge),
-        for(final row in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      final priority=rows.where((r)=>r['priority']==1).toList();
+      final others=rows.where((r)=>r['priority']!=1).toList();
+      Widget excerptCard(Map<String,Object?> row)=>Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           SelectableText(row['quote'] as String,textAlign:TextAlign.center,style:const TextStyle(fontSize:21,height:1.7)),
           Text('${row['dynasty']} · ${row['author']}《${row['title']}》',textAlign:TextAlign.center),
           Wrap(alignment:WrapAlignment.center,children:[
@@ -104,7 +105,14 @@ class SceneDetail extends StatelessWidget{
             TextButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:"${row['quote']}\n——${row['author']}《${row['title']}》"));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制摘句及出处')));},icon:const Icon(Icons.copy),label:const Text('复制')),
             TextButton.icon(onPressed:()=>openPoem(row),icon:const Icon(Icons.menu_book),label:const Text('阅读全诗')),
           ]),
-        ]))),
+        ])));
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(priority.isNotEmpty)...[
+          Text('优先精选 · ${priority.length}条',style:Theme.of(context).textTheme.titleLarge),
+          const Text('原文已核验，自动优选，主题相关性未人工审核。'),
+          for(final row in priority)excerptCard(row),
+        ],
+        if(others.isNotEmpty)ExpansionTile(title:Text('更多扩展推荐 · ${others.length}条'),subtitle:const Text('自动筛选，展开浏览'),children:[for(final row in others)excerptCard(row)]),
       ]);
     }),
     FutureBuilder<int>(future:()async{

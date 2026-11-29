@@ -12,17 +12,25 @@ class BundledPreset {
   static const asset='assets/bundled_preset.json';
   static int count=0;
   static int distinctExcerpts=0;
+  static int priorityCount=0;
+  static Map<String,int> _priorityCounts=const {};
+  static int priorityFor(String topic)=>_priorityCounts[topic]??0;
   static Map<String,int> _topicCounts=const {};
   static int topicCount(String topic)=>_topicCounts[topic]??0;
   static Future<void> refreshStats(PoetryStore store)async{
     final rows=await store.db.rawQuery('SELECT topic,COUNT(*) AS n FROM bundled_preset GROUP BY topic');
     _topicCounts=Map.unmodifiable({for(final row in rows)row['topic'] as String:row['n'] as int});
     count=_topicCounts.values.fold<int>(0,(a,b)=>a+b);
+    final priorityRows=await store.db.rawQuery('SELECT topic,COUNT(*) AS n FROM bundled_preset WHERE priority=1 GROUP BY topic');
+    _priorityCounts=Map.unmodifiable({for(final row in priorityRows)row['topic'] as String:row['n'] as int});
+    priorityCount=_priorityCounts.values.fold<int>(0,(a,b)=>a+b);
     distinctExcerpts=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM (SELECT DISTINCT source_id,quote FROM bundled_preset)'))??0;
   }
   static String excerptId(String sourceId,String quote)=>'preset_'+sha256.convert(utf8.encode(jsonEncode([sourceId,quote]))).toString();
   static Future<void> install(PoetryStore store)async{
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset(topic TEXT NOT NULL,source_id TEXT NOT NULL REFERENCES source(id),quote TEXT NOT NULL,score INTEGER NOT NULL,PRIMARY KEY(topic,source_id))');
+    final columns=await store.db.rawQuery('PRAGMA table_info(bundled_preset)');
+    if(!columns.any((r)=>r['name']=='priority'))await store.db.execute('ALTER TABLE bundled_preset ADD COLUMN priority INTEGER NOT NULL DEFAULT 0');
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset_state(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, count INTEGER NOT NULL)');
     final installed=await store.db.query('bundled_preset_state',where:'id=1');
     final manifest=await PoetryAssetManifest.load();
@@ -57,13 +65,18 @@ class BundledPreset {
     final seen=<String>{};
     final perTopic=<String,int>{};
     final validated=<Map<String,Object?>>[];
+    final priorityQuotes=<String>{for(final p in classics.values)PoetryStore.normalized(p.quote)};
     for(final r in records){
       if(r is! Map)throw const FormatException('关联无效');
       final t=r['topic'],id=r['source_id'],q=r['quote'],s=r['score'];
       if(t is! String||!topics.contains(t)||id is! String||q is! String||q.length>500||PoetryStore.normalized(q).runes.length<4||s is! int||s<50||s>100||!sources.containsKey(id)||!(sources[id]!['content'] as String).contains(q)||!seen.add(jsonEncode([t,id])))throw const FormatException('关联原文核验失败');
       perTopic[t]=(perTopic[t]??0)+1;
       if(perTopic[t]!>50)throw const FormatException('主题数量超限');
-      validated.add({'topic':t,'source_id':id,'quote':q,'score':s});
+      final flag=r['priority']??0;
+      if(flag is! int||(flag!=0&&flag!=1))throw const FormatException('优先精选标记无效');
+      // An imported personal pack may overlap a bundled priority quote; keep the full recommendation, not a duplicate priority entry.
+      final priority=flag==1&&priorityQuotes.add(PoetryStore.normalized(q))?1:0;
+      validated.add({'topic':t,'source_id':id,'quote':q,'score':s,'priority':priority});
     }
     await store.db.transaction((txn)async{
       await txn.execute('CREATE TABLE IF NOT EXISTS bundled_preset(topic TEXT NOT NULL,source_id TEXT NOT NULL REFERENCES source(id),quote TEXT NOT NULL,score INTEGER NOT NULL,PRIMARY KEY(topic,source_id))');
@@ -78,5 +91,5 @@ class BundledPreset {
     });
     await refreshStats(store);
   }
-  static Future<List<Map<String,Object?>>> browse(PoetryStore store,String topic)=>store.db.rawQuery('SELECT s.*,p.quote,p.score FROM bundled_preset p JOIN source s ON s.id=p.source_id WHERE p.topic=? ORDER BY p.score DESC,p.source_id',[topic]);
+  static Future<List<Map<String,Object?>>> browse(PoetryStore store,String topic)=>store.db.rawQuery('SELECT s.*,p.quote,p.score,p.priority FROM bundled_preset p JOIN source s ON s.id=p.source_id WHERE p.topic=? ORDER BY p.priority DESC,p.score DESC,p.source_id',[topic]);
 }

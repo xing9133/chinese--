@@ -151,7 +151,7 @@ class _HomeState extends State<Home> {
         const Divider(),
         ListTile(leading:const Icon(Icons.data_usage),title:const Text('AI用量与限额'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>UsagePage(store:widget.store)))),
         const Text('精选内容管理',style:TextStyle(fontSize:24)),
-        Text('基础精选摘句：${classics.length} 条 · 内置自动精选 ${BundledPreset.count} 条主题关联（${BundledPreset.distinctExcerpts} 条不同原作与摘句组合）'),
+        Text('基础精选摘句：${classics.length} 条 · 优先精选新增 ${BundledPreset.priorityCount} 条 · 内置自动精选 ${BundledPreset.count} 条主题关联（${BundledPreset.distinctExcerpts} 条不同原作与摘句组合）'),
         if(skippedScenePacks>0)Text('有 $skippedScenePacks 个旧精选包因冲突未加载，原文件仍保留。'),
         OutlinedButton.icon(onPressed:importing?null:importContent,icon:const Icon(Icons.library_add),label:const Text('导入精选诗词包 JSON')),
         const Divider(),
@@ -198,7 +198,7 @@ class Today extends StatelessWidget {
     Card(child:ListTile(
       leading:const Icon(Icons.auto_stories),
       title:const Text('人生百境'),
-      subtitle:Text('${sceneGroups.length}大类 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.length)}种情境 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.fold<int>(0,(m,s)=>m+s.ids.length+BundledPreset.topicCount(s.name)))}条主题摘句关联\n基础精选 ${classics.length} 条 · 自动精选 ${BundledPreset.count} 条关联'),
+      subtitle:Text('${sceneGroups.length}大类 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.length)}种情境 · ${sceneGroups.fold<int>(0,(n,g)=>n+g.scenes.fold<int>(0,(m,s)=>m+s.ids.length+BundledPreset.topicCount(s.name)))}条主题摘句关联\n基础精选 ${classics.length} 条 · 优先精选新增 ${BundledPreset.priorityCount} 条'),
       trailing:const Icon(Icons.chevron_right),
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SceneBrowser(
         store:store,
