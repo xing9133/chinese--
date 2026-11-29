@@ -81,65 +81,111 @@ class UpstreamCorpus {
 }
 
 class UpstreamInstaller {
+  // Fixed upstream v0.8.0 gzip asset size, verified against release metadata.
+  static const archiveBytes=507948722;
+  static bool _installing=false;
   bool cancelled=false;
   HttpClient? client;
   void cancel(){cancelled=true;client?.close(force:true);}
-  Future<HttpClientResponse> get(Uri uri)async{
+  static bool validRange(String? header,int offset,int total){
+    final match=RegExp(r'^bytes (\d+)-(\d+)/(\d+)$').firstMatch(header??'');
+    if(match==null||offset<0||offset>=total)return false;
+    return int.tryParse(match.group(1)!)==offset&&
+      int.tryParse(match.group(2)!)==total-1&&
+      int.tryParse(match.group(3)!)==total;
+  }
+  Future<HttpClientResponse> get(Uri uri,{int offset=0})async{
     for(var i=0;i<6;i++){
       if(cancelled)throw StateError('已取消');
       if(uri.scheme!='https'||uri.userInfo.isNotEmpty||!['github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'].contains(uri.host))throw const FormatException('不可信下载跳转');
       final req=await client!.getUrl(uri);req.followRedirects=false;
+      req.headers.set(HttpHeaders.acceptEncodingHeader,'identity');
+      if(offset>0)req.headers.set(HttpHeaders.rangeHeader,'bytes=$offset-');
       final res=await req.close().timeout(const Duration(seconds:60));
       if([301,302,303,307,308].contains(res.statusCode)){
         final location=res.headers.value('location');await res.timeout(const Duration(seconds:60)).drain<void>();
         if(location==null)throw const FormatException('无效跳转');
         uri=uri.resolve(location);continue;
       }
-      if(res.statusCode!=200)throw HttpException('HTTP '+res.statusCode.toString());
+      if(res.statusCode!=200&&!(offset>0&&res.statusCode==206))throw HttpException('HTTP '+res.statusCode.toString());
       return res;
     }
     throw const FormatException('下载跳转过多');
   }
-  Future<int> install(void Function(String,int,int?) progress)async{
-    cancelled=false;
-    client=HttpClient()..connectionTimeout=const Duration(seconds:30)..autoUncompress=false;
-    final dir=await UpstreamCorpus.directory();
-    final temp=await Directory(dir).createTemp('install-');
+  Future<void> _download(File archive,void Function(String,int,int?) progress)async{
+    var offset=await archive.exists()?await archive.length():0;
+    if(offset>archiveBytes){await archive.delete();offset=0;}
+    if(offset==archiveBytes)return;
+    final res=await get(Uri.parse(UpstreamCorpus.releaseBase+'/'+UpstreamCorpus.archive),offset:offset);
+    final encoding=res.headers.value(HttpHeaders.contentEncodingHeader);
+    if(encoding!=null&&encoding.toLowerCase()!='identity')throw const FormatException('下载内容编码不匹配');
+    final append=res.statusCode==206;
+    if(append&&!validRange(res.headers.value(HttpHeaders.contentRangeHeader),offset,archiveBytes))throw const FormatException('续传范围无效');
+    // If the server ignores Range, restart safely rather than append a full body.
+    if(!append)offset=0;
+    if(res.contentLength>=0&&res.contentLength!=archiveBytes-offset)throw const FormatException('下载长度不匹配');
+    var n=offset;
+    final sink=archive.openWrite(mode:append?FileMode.append:FileMode.write);
+    final watch=Stopwatch()..start();
+    var buffered=0;
+    progress(append?'继续下载':'下载',n,archiveBytes);
     try{
+      await for(final chunk in res.timeout(const Duration(seconds:60))){
+        if(cancelled)throw StateError('已取消');
+        if(n+chunk.length>archiveBytes)throw const FormatException('压缩文件超出预期长度');
+        sink.add(chunk);n+=chunk.length;buffered+=chunk.length;
+        if(buffered>=1024*1024){await sink.flush();buffered=0;}
+        if(watch.elapsedMilliseconds>=200){progress(append?'继续下载':'下载',n,archiveBytes);watch.reset();}
+      }
+    }finally{await sink.close();}
+    if(n!=archiveBytes)throw const FormatException('下载尚未完整，可再次继续');
+    progress('下载',n,archiveBytes);
+  }
+  Future<int> install(void Function(String,int,int?) progress)async{
+    if(_installing)throw StateError('已有诗库安装任务');
+    _installing=true;
+    cancelled=false;
+    Directory? temp;
+    try{
+      client=HttpClient()..connectionTimeout=const Duration(seconds:30)..autoUncompress=false;
+      final dir=await UpstreamCorpus.directory();
       final response=await get(Uri.parse(UpstreamCorpus.releaseBase+'/checksums.txt'));
       final bytes=<int>[];
       await for(final chunk in response.timeout(const Duration(seconds:60))){
         if(bytes.length+chunk.length>65536)throw const FormatException('校验文件过大');
         bytes.addAll(chunk);
       }
+      if(cancelled)throw StateError('已取消');
       final expected=UpstreamCorpus.checksum(utf8.decode(bytes));
       final target=File(await UpstreamCorpus.path());
       final marker=File(target.path+'.sha256');
-      if(await target.exists()&&await marker.exists()&&(await marker.readAsString()).trim()==expected){
+      if(await target.exists()){
+        if(!await marker.exists()||(await marker.readAsString()).trim()!=expected)throw StateError('已有数据库但校验标记不一致，旧库已保留');
         final db=await UpstreamCorpus.open();
         try{return await UpstreamCorpus.validate(db!);}finally{await db?.close();}
       }
-      final archive=File(p.join(temp.path,'poetry.db.gz'));
-      final res=await get(Uri.parse(UpstreamCorpus.releaseBase+'/'+UpstreamCorpus.archive));
-      final sink=archive.openWrite();
-      var n=0;
-      try{
-        await for(final chunk in res.timeout(const Duration(seconds:60))){
-          if(cancelled)throw StateError('已取消');
-          n+=chunk.length;if(n>1024*1024*1024)throw const FormatException('压缩文件过大');
-          sink.add(chunk);await sink.flush();
-          progress('下载',n,res.contentLength>0?res.contentLength:null);
-        }
-      }finally{await sink.close();}
-      if((await sha256.bind(archive.openRead()).first).toString()!=expected)throw const FormatException('SHA-256不匹配');
+      // Partial is keyed by the published digest; never reuse bytes from another release.
+      final archive=File(p.join(dir,'poetry-$expected.gz.part'));
+      await _download(archive,progress);
+      if(cancelled)throw StateError('已取消');
+      progress('校验压缩包',0,null);
+      if((await sha256.bind(archive.openRead()).first).toString()!=expected){
+        await archive.delete();
+        throw const FormatException('SHA-256不匹配，损坏下载已清除');
+      }
+      if(cancelled)throw StateError('已取消');
+      temp=await Directory(dir).createTemp('install-');
       final unpacked=File(p.join(temp.path,'poetry.db'));
       final out=unpacked.openWrite();
-      var size=0;
+      final watch=Stopwatch()..start();
+      var size=0,buffered=0;
       try{
         await for(final chunk in archive.openRead().transform(gzip.decoder)){
           if(cancelled)throw StateError('已取消');
           size+=chunk.length;if(size>4*1024*1024*1024)throw const FormatException('解压文件过大');
-          out.add(chunk);await out.flush();progress('解压',size,null);
+          out.add(chunk);buffered+=chunk.length;
+          if(buffered>=4*1024*1024){await out.flush();buffered=0;}
+          if(watch.elapsedMilliseconds>=200){progress('解压',size,null);watch.reset();}
         }
       }finally{await out.close();}
       progress('校验数据库',0,null);
@@ -147,12 +193,15 @@ class UpstreamInstaller {
       late int count;
       try{count=await UpstreamCorpus.validate(db);}finally{await db.close();}
       if(cancelled)throw StateError('已取消');
-      // Fixed-release file; never replace an installed corpus in place.
-      if(await target.exists())throw StateError('已有数据库但校验标记不一致，请保留旧库并检查资源');
-      // Publish marker first; a crash before the database rename is retryable.
+      if(await target.exists())throw StateError('已有数据库，旧库已保留');
       await marker.writeAsString(expected,flush:true);
       await unpacked.rename(target.path);
+      try{await archive.delete();}on FileSystemException{/* installation already committed */}
       return count;
-    }finally{client?.close(force:true);client=null;await temp.delete(recursive:true);}
+    }finally{
+      client?.close(force:true);client=null;
+      try{if(temp!=null)await temp.delete(recursive:true);}on FileSystemException{/* leave temporary file for manual recovery */}
+      finally{_installing=false;}
+    }
   }
 }

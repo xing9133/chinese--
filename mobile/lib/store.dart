@@ -27,6 +27,7 @@ class PoetryStore {
         await createJournalTable(db);
         await db.execute('CREATE TABLE favorites(id TEXT PRIMARY KEY REFERENCES source(id), note TEXT NOT NULL DEFAULT \'\', saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
       });
+    await db.execute('CREATE INDEX IF NOT EXISTS source_author_title ON source(author,title)');
     final store=PoetryStore(db);
     await store.installSeed();
     return store;

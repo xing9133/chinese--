@@ -28,6 +28,13 @@ void main(){
     expect(()=>SemanticService.parse('{"data":[{"title":"缺少作者"}]}'),throwsFormatException);
     expect(const SemanticSearchResult([],3).rejected,3);
   });
+  test('resume range must match exact partial offset and pinned total',(){
+    expect(UpstreamInstaller.validRange('bytes 100-999/1000',100,1000),isTrue);
+    for(final invalid in [null,'bytes 0-999/1000','bytes 100-998/1000','bytes 100-999/1001','bytes */1000','bytes 100-999/*']){
+      expect(UpstreamInstaller.validRange(invalid,100,1000),isFalse);
+    }
+    expect(UpstreamInstaller.validRange('bytes 1000-999/1000',1000,1000),isFalse);
+  });
   test('checksum parser accepts exact gzip filename only',(){
     final hash=List.filled(64,'a').join();
     expect(UpstreamCorpus.checksum('$hash  poetry.db.gz\n'),hash);
