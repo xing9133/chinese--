@@ -1,0 +1,79 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'ai_usage.dart';
+import 'store.dart';
+
+class CloudEmbedding {
+  static const endpoint='https://api.siliconflow.cn/v1/embeddings';
+  static const models=['BAAI/bge-m3','Pro/BAAI/bge-m3'];
+  static const dimensions=1024;
+  static const _storage=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+  final String key,model;
+  const CloudEmbedding(this.key,this.model);
+  void validate(){
+    if(key.trim().isEmpty||key.length>4096||key.contains(RegExp(r'[\r\n]'))||!models.contains(model))throw const FormatException('请检查独立Embedding密钥和BGE-M3模型');
+  }
+  static Future<CloudEmbedding?> load()async{
+    final raw=await _storage.read(key:'cloud_embedding_v1');
+    if(raw==null)return null;
+    final obj=jsonDecode(raw) as Map;
+    return CloudEmbedding(obj['key'] as String,obj['model'] as String);
+  }
+  Future<void> save()async{
+    validate();
+    await _storage.write(key:'cloud_embedding_v1',value:jsonEncode({'key':key.trim(),'model':model}));
+  }
+  static Future<void> clear()=>_storage.delete(key:'cloud_embedding_v1');
+  static Int8List quantize(List<num> vector){
+    if(vector.length!=dimensions||vector.any((v)=>!v.isFinite))throw const FormatException('向量维数或数值无效');
+    // Mirror upstream float32 conversion before L2 normalization.
+    final v=Float32List.fromList(vector.map((x)=>x.toDouble()).toList());
+    var sum=0.0;
+    for(final x in v){sum+=x*x;}
+    final norm=math.sqrt(sum);
+    if(!norm.isFinite||norm==0)throw const FormatException('零向量或非法范数');
+    return Int8List.fromList(v.map((x)=>(x/norm*127).round().clamp(-127,127).toInt()).toList());
+  }
+  static Int8List parse(Object? obj,String requestedModel){
+    if(obj is! Map||obj['model']!=requestedModel||obj['data'] is! List)throw const FormatException('Embedding响应或模型标识不匹配');
+    final data=obj['data'] as List;
+    if(data.length!=1||data.single is! Map)throw const FormatException('应只返回一个查询向量');
+    final row=data.single as Map;
+    final vector=row['embedding'];
+    if(row['index']!=0||vector is! List||vector.length!=dimensions||vector.any((x)=>x is! num))throw const FormatException('Embedding向量结构不匹配');
+    return quantize(vector.cast<num>());
+  }
+  Future<Int8List> embed(PoetryStore store,String query)async{
+    validate();
+    final text=query.trim();
+    if(text.isEmpty||text.runes.length>200)throw const FormatException('查询须为1–200字符');
+    final id=await AiUsage.reserve(store,'query_embedding',model);
+    final client=HttpClient()..connectionTimeout=const Duration(seconds:15);
+    try{
+      final obj=await (()async{
+        final req=await client.postUrl(Uri.parse(endpoint));
+        req.followRedirects=false;
+        req.headers.set(HttpHeaders.authorizationHeader,'Bearer ${key.trim()}');
+        req.headers.contentType=ContentType.json;
+        req.write(jsonEncode({'model':model,'input':text,'encoding_format':'float'}));
+        final res=await req.close();
+        if(res.statusCode!=200)throw StateError('Embedding请求失败（HTTP ${res.statusCode}）');
+        final bytes=<int>[];
+        await for(final chunk in res){
+          if(bytes.length+chunk.length>512*1024)throw const FormatException('向量响应过大');
+          bytes.addAll(chunk);
+        }
+        return jsonDecode(utf8.decode(bytes));
+      })().timeout(const Duration(seconds:60),onTimeout:(){client.close(force:true);throw const HttpException('向量请求超时');});
+      final vector=parse(obj,model);
+      await store.db.update('ai_requests',{'state':'response',...AiUsage.tokens((obj as Map)['usage'])},where:'id=?',whereArgs:[id]);
+      return vector;
+    }catch(_){
+      await store.db.update('ai_requests',{'state':'unknown'},where:'id=?',whereArgs:[id]);
+      rethrow;
+    }finally{client.close(force:true);}
+  }
+}

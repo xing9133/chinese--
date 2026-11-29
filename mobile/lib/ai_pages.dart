@@ -4,6 +4,7 @@ import 'ai_usage.dart';
 import 'voice_input.dart';
 import 'store.dart';
 import 'semantic_service.dart';
+import 'embedding_settings.dart';
 import 'semantic_rerank.dart';
 
 class ProviderSettings extends StatefulWidget{
@@ -142,10 +143,11 @@ class _FreeSeekState extends State<FreeSeek>{
     VoiceInput(enabled:!busy,onListening:(v){if(mounted)setState(()=>voiceActive=v);},onResult:(s){if(mounted)setState(()=>query.text=s.length>2000?s.substring(0,2000):s);}),
     Wrap(spacing:8,children:[
       OutlinedButton(onPressed:busy||voiceActive?null:()=>run(false),child:const Text('本地搜索')),
-      TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('实验性语义服务设置')),
+      TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('自定义语义服务')),
       FilledButton.icon(onPressed:busy||voiceActive?null:()=>run(true),icon:const Icon(Icons.auto_awesome),label:const Text('AI全局寻诗')),
     ]),
-    ExpansionTile(title:const Text('可选联网语义检索（实验性）'),subtitle:const Text('公开站点尚未确认支持BGE-M3；不影响离线功能'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
+    Card(child:ListTile(title:const Text('云端 BGE-M3 设置'),subtitle:const Text('无需自建服务器；当前可测试向量接口，本地向量检索尚待接入'),trailing:const Icon(Icons.chevron_right),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EmbeddingSettings(store:widget.store))))),
+    ExpansionTile(title:const Text('备用自定义语义服务（实验性）'),subtitle:const Text('用户实测公开诗泉的两种语义路由均不存在；仅在配置其他可用服务后尝试'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
     if(canRerank)Wrap(spacing:8,children:[
       FilledButton.tonalIcon(onPressed:busy||voiceActive||reranked?null:rerank,icon:const Icon(Icons.sort),label:const Text('AI精准重排')),
       if(reranked)TextButton(onPressed:busy||voiceActive?null:()=>setState((){rows=List.of(semanticOriginal);reranked=false;status='已恢复语义服务原始排序。';}),child:const Text('恢复原排序')),
