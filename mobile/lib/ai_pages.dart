@@ -5,6 +5,9 @@ import 'voice_input.dart';
 import 'store.dart';
 import 'semantic_service.dart';
 import 'embedding_settings.dart';
+import 'cloud_embedding.dart';
+import 'local_vectors.dart';
+import 'vector_download_page.dart';
 import 'semantic_rerank.dart';
 
 class ProviderSettings extends StatefulWidget{
@@ -120,6 +123,29 @@ class _FreeSeekState extends State<FreeSeek>{
     }catch(e){if(mounted)setState((){rows=[];status=e is StateError?e.message.toString():'语义检索失败，请检查服务地址、网络及完整诗库。';});}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> vectorSeek()async{
+    if(busy||voiceActive)return;
+    final input=query.text.trim();
+    if(input.isEmpty||input.runes.length>200){setState(()=>status='请输入1–200字符的描述');return;}
+    setState((){busy=true;semanticOriginal=[];semanticQuery='';reranked=false;rows=[];status='检查本地资源';});
+    try{
+      final config=await CloudEmbedding.load();
+      if(!mounted)return;
+      if(config==null){setState(()=>status='请先保存BGE-M3 API Key。');return;}
+      final count=await LocalVectors.ready();
+      if(!mounted)return;
+      if(count==0){setState(()=>status='请先安装完整诗库及匹配的向量库。');return;}
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认BGE-M3寻诗'),content:Text('向硅基流动发送本次描述，可能计费一次；手机扫描 $count 条向量，不发送个人资料或诗库。模型同名不保证跨服务向量兼容，当前为实验性功能。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
+      if(yes!=true||!mounted)return;
+      setState(()=>status='生成云端查询向量…');
+      final vector=await config.embed(widget.store,input);
+      if(mounted)setState(()=>status='本地全库扫描…');
+      final result=await LocalVectors.search(vector);
+      if(mounted)setState((){rows=result;semanticOriginal=List.of(result);semanticQuery=input;status='BGE-M3实验性向量检索 · 原文核验 ${rows.length} 首';});
+    }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI限额');}
+    catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'向量检索失败，请检查密钥、网络或资源；请求可能已计费。');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   Future<void> rerank()async{
     if(busy||voiceActive||!canRerank||reranked)return;
     final original=List<Map<String,Object?>>.of(semanticOriginal);
@@ -146,7 +172,9 @@ class _FreeSeekState extends State<FreeSeek>{
       TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('自定义语义服务')),
       FilledButton.icon(onPressed:busy||voiceActive?null:()=>run(true),icon:const Icon(Icons.auto_awesome),label:const Text('AI全局寻诗')),
     ]),
-    Card(child:ListTile(title:const Text('云端 BGE-M3 设置'),subtitle:const Text('无需自建服务器；当前可测试向量接口，本地向量检索尚待接入'),trailing:const Icon(Icons.chevron_right),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EmbeddingSettings(store:widget.store))))),
+    Card(child:ListTile(title:const Text('云端 BGE-M3 设置'),subtitle:const Text('无需自建服务器；配置独立Embedding API Key'),trailing:const Icon(Icons.chevron_right),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EmbeddingSettings(store:widget.store))))),
+    Card(child:ListTile(title:const Text('本地向量库管理'),subtitle:const Text('一次下载约198 MB；需先安装完整诗库'),trailing:const Icon(Icons.download),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>VectorDownloadPage(store:widget.store))))),
+    FilledButton.icon(onPressed:busy||voiceActive?null:vectorSeek,icon:const Icon(Icons.manage_search),label:const Text('BGE-M3语义寻诗（实验性）')),
     ExpansionTile(title:const Text('备用自定义语义服务（实验性）'),subtitle:const Text('用户实测公开诗泉的两种语义路由均不存在；仅在配置其他可用服务后尝试'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
     if(canRerank)Wrap(spacing:8,children:[
       FilledButton.tonalIcon(onPressed:busy||voiceActive||reranked?null:rerank,icon:const Icon(Icons.sort),label:const Text('AI精准重排')),

@@ -103,7 +103,10 @@ jobs:
           gradle = Path("mobile/android/app/build.gradle.kts")
           source = gradle.read_text()
           if "minSdk = flutter.minSdkVersion" not in source: raise RuntimeError("Unexpected minSdk configuration")
-          gradle.write_text(source.replace("minSdk = flutter.minSdkVersion","minSdk = maxOf(23, flutter.minSdkVersion)"), encoding="utf-8")
+          gradle.write_text(source.replace("minSdk = flutter.minSdkVersion","minSdk = maxOf(23, flutter.minSdkVersion)") + '\n\ndependencies { implementation("com.github.luben:zstd-jni:1.5.7-6@aar") }\n', encoding="utf-8")
+          activity = Path("mobile/android/app/src/main/kotlin/io/poetryatlas/poetry_atlas/MainActivity.kt")
+          if not activity.exists(): raise RuntimeError("Unexpected Android activity location")
+          activity.write_text(Path("mobile/native/MainActivity.kt").read_text(encoding="utf-8"), encoding="utf-8")
           PY
       - name: Resolve Flutter dependencies
         working-directory: mobile

@@ -112,34 +112,34 @@ class UpstreamInstaller {
     }
     throw const FormatException('下载跳转过多');
   }
-  Future<void> _download(File archive,void Function(String,int,int?) progress)async{
+  Future<void> downloadAsset(File archive,void Function(String,int,int?) progress,{String asset=UpstreamCorpus.archive,int expectedBytes=archiveBytes})async{
     var offset=await archive.exists()?await archive.length():0;
-    if(offset>archiveBytes){await archive.delete();offset=0;}
-    if(offset==archiveBytes)return;
-    final res=await get(Uri.parse(UpstreamCorpus.releaseBase+'/'+UpstreamCorpus.archive),offset:offset);
+    if(offset>expectedBytes){await archive.delete();offset=0;}
+    if(offset==expectedBytes)return;
+    final res=await get(Uri.parse(UpstreamCorpus.releaseBase+'/'+asset),offset:offset);
     final encoding=res.headers.value(HttpHeaders.contentEncodingHeader);
     if(encoding!=null&&encoding.toLowerCase()!='identity')throw const FormatException('下载内容编码不匹配');
     final append=res.statusCode==206;
-    if(append&&!validRange(res.headers.value(HttpHeaders.contentRangeHeader),offset,archiveBytes))throw const FormatException('续传范围无效');
+    if(append&&!validRange(res.headers.value(HttpHeaders.contentRangeHeader),offset,expectedBytes))throw const FormatException('续传范围无效');
     // If the server ignores Range, restart safely rather than append a full body.
     if(!append)offset=0;
-    if(res.contentLength>=0&&res.contentLength!=archiveBytes-offset)throw const FormatException('下载长度不匹配');
+    if(res.contentLength>=0&&res.contentLength!=expectedBytes-offset)throw const FormatException('下载长度不匹配');
     var n=offset;
     final sink=archive.openWrite(mode:append?FileMode.append:FileMode.write);
     final watch=Stopwatch()..start();
     var buffered=0;
-    progress(append?'继续下载':'下载',n,archiveBytes);
+    progress(append?'继续下载':'下载',n,expectedBytes);
     try{
       await for(final chunk in res.timeout(const Duration(seconds:60))){
         if(cancelled)throw StateError('已取消');
-        if(n+chunk.length>archiveBytes)throw const FormatException('压缩文件超出预期长度');
+        if(n+chunk.length>expectedBytes)throw const FormatException('压缩文件超出预期长度');
         sink.add(chunk);n+=chunk.length;buffered+=chunk.length;
         if(buffered>=1024*1024){await sink.flush();buffered=0;}
-        if(watch.elapsedMilliseconds>=200){progress(append?'继续下载':'下载',n,archiveBytes);watch.reset();}
+        if(watch.elapsedMilliseconds>=200){progress(append?'继续下载':'下载',n,expectedBytes);watch.reset();}
       }
     }finally{await sink.close();}
-    if(n!=archiveBytes)throw const FormatException('下载尚未完整，可再次继续');
-    progress('下载',n,archiveBytes);
+    if(n!=expectedBytes)throw const FormatException('下载尚未完整，可再次继续');
+    progress('下载',n,expectedBytes);
   }
   Future<int> install(void Function(String,int,int?) progress)async{
     if(_installing)throw StateError('已有诗库安装任务');
@@ -166,7 +166,7 @@ class UpstreamInstaller {
       }
       // Partial is keyed by the published digest; never reuse bytes from another release.
       final archive=File(p.join(dir,'poetry-$expected.gz.part'));
-      await _download(archive,progress);
+      await downloadAsset(archive,progress);
       if(cancelled)throw StateError('已取消');
       progress('校验压缩包',0,null);
       if((await sha256.bind(archive.openRead()).first).toString()!=expected){

@@ -56,6 +56,6 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     TextButton(onPressed:busy?null:clear,child:const Text('清除密钥')),
     if(busy)const LinearProgressIndicator(),
     Text(status),
-    const Text('本阶段仅验证向量接口；真实全库语义检索需后续接入本地向量文件及相似度引擎。'),
+    const Text('保存后可在自由寻诗中安装本地向量库并尝试全库检索。模型同名及维度一致不能证明跨服务向量完全兼容。'),
   ]));
 }
