@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'cloud_embedding.dart';
+import 'vector_compatibility.dart';
 import 'ai_usage.dart';
 import 'store.dart';
 
@@ -45,6 +46,21 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'向量接口测试失败，请检查模型、密钥与网络。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> compatibility()async{
+    final config=CloudEmbedding(keyText.text,model);
+    try{config.validate();}catch(_){setState(()=>status='请先填写有效API Key');return;}
+    setState(()=>busy=true);
+    try{
+      final samples=await VectorCompatibility.samples();
+      if(!mounted)return;
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('检测预计算向量兼容性'),content:Text('使用本地诗库中 ${samples.length} 首公开古诗的原始向量输入文本逐首请求硅基流动；最多 ${samples.length} 次调用，可能计费。不发送个人资料。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('开始检测'))]));
+      if(yes!=true||!mounted)return;
+      final result=await VectorCompatibility.check(widget.store,config,samples);
+      if(mounted)setState(()=>status='抽样兼容性：${result.passed?'通过':'未通过'} · 余弦相似度 ${result.scores.map((x)=>x.toStringAsFixed(3)).join(' / ')}。0.90为实验性阈值，不代表全库检索质量。');
+    }on DailyLimitReached{if(mounted)setState(()=>status='每日限额不足，未完成兼容性检测');}
+    catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'兼容性检测未完成；请检查资源、网络、模型和密钥。');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   @override void dispose(){keyText.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('云端 BGE-M3 设置')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Text('硅基流动 Embedding · 无需自建服务器。配置独立于聊天和图片模型。'),
@@ -53,6 +69,7 @@ class _EmbeddingSettingsState extends State<EmbeddingSettings>{
     TextField(controller:keyText,enabled:!busy,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Embedding API Key')),
     FilledButton(onPressed:busy?null:save,child:const Text('保存')),
     OutlinedButton(onPressed:busy?null:probe,child:const Text('测试1024维向量')),
+    OutlinedButton(onPressed:busy?null:compatibility,child:const Text('检测与本地向量库兼容性')),
     TextButton(onPressed:busy?null:clear,child:const Text('清除密钥')),
     if(busy)const LinearProgressIndicator(),
     Text(status),

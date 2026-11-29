@@ -39,6 +39,7 @@ class LocalVectors {
     }catch(_){return null;}
   }
   static Future<int> ready()async=>(await _state())?['count'] as int? ??0;
+  static Future<String?> fingerprint()async=>(await _state())?['fingerprint'] as String?;
   Future<int> install(void Function(String,int,int?) progress)async{
     if(_busy)throw StateError('已有向量库任务');
     _busy=true;
@@ -102,7 +103,7 @@ class LocalVectors {
   }
   static Future<List<Map<String,Object?>>> search(Int8List vector,{int limit=30})async{
     if(_busy)throw StateError('向量库正在使用');
-    if(vector.length!=1024||limit<1||limit>50)throw const FormatException('向量检索参数无效');
+    if(vector.length!=1024||limit<1||limit>100)throw const FormatException('向量检索参数无效');
     _busy=true;
     try{
       final state=await _state();

@@ -7,6 +7,8 @@ import 'semantic_service.dart';
 import 'embedding_settings.dart';
 import 'cloud_embedding.dart';
 import 'local_vectors.dart';
+import 'hybrid_search.dart';
+import 'vector_compatibility.dart';
 import 'vector_download_page.dart';
 import 'semantic_rerank.dart';
 
@@ -135,13 +137,16 @@ class _FreeSeekState extends State<FreeSeek>{
       final count=await LocalVectors.ready();
       if(!mounted)return;
       if(count==0){setState(()=>status='请先安装完整诗库及匹配的向量库。');return;}
-      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认BGE-M3寻诗'),content:Text('向硅基流动发送本次描述，可能计费一次；手机扫描 $count 条向量，不发送个人资料或诗库。模型同名不保证跨服务向量兼容，当前为实验性功能。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
+      final compatibility=await VectorCompatibility.status(config.model);
+      if(!mounted)return;
+      if(compatibility=='failed'){setState(()=>status='当前模型与预计算向量库的抽样兼容性测试未通过；请在BGE-M3设置重新检测，或改用本地关键词及AI全局寻诗。');return;}
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认BGE-M3寻诗'),content:Text('向硅基流动发送本次描述，可能计费一次；手机扫描 $count 条向量，不发送个人资料或诗库。将融合本地关键词结果。兼容性检测：$compatibility（passed=抽样通过，untested=尚未检测）；当前为实验性功能。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
       if(yes!=true||!mounted)return;
       setState(()=>status='生成云端查询向量…');
       final vector=await config.embed(widget.store,input);
       if(mounted)setState(()=>status='本地全库扫描…');
-      final result=await LocalVectors.search(vector);
-      if(mounted)setState((){rows=result;semanticOriginal=List.of(result);semanticQuery=input;status='BGE-M3实验性向量检索 · 原文核验 ${rows.length} 首';});
+      final result=await HybridSearch.search(vector,input);
+      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;status='BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首';});
     }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI限额');}
     catch(e){if(mounted)setState(()=>status=e is StateError?e.message.toString():'向量检索失败，请检查密钥、网络或资源；请求可能已计费。');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -174,15 +179,15 @@ class _FreeSeekState extends State<FreeSeek>{
     ]),
     Card(child:ListTile(title:const Text('云端 BGE-M3 设置'),subtitle:const Text('无需自建服务器；配置独立Embedding API Key'),trailing:const Icon(Icons.chevron_right),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EmbeddingSettings(store:widget.store))))),
     Card(child:ListTile(title:const Text('本地向量库管理'),subtitle:const Text('一次下载约198 MB；需先安装完整诗库'),trailing:const Icon(Icons.download),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>VectorDownloadPage(store:widget.store))))),
-    FilledButton.icon(onPressed:busy||voiceActive?null:vectorSeek,icon:const Icon(Icons.manage_search),label:const Text('BGE-M3语义寻诗（实验性）')),
+    FilledButton.icon(onPressed:busy||voiceActive?null:vectorSeek,icon:const Icon(Icons.manage_search),label:const Text('BGE-M3融合寻诗（实验性）')),
     ExpansionTile(title:const Text('备用自定义语义服务（实验性）'),subtitle:const Text('用户实测公开诗泉的两种语义路由均不存在；仅在配置其他可用服务后尝试'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
     if(canRerank)Wrap(spacing:8,children:[
       FilledButton.tonalIcon(onPressed:busy||voiceActive||reranked?null:rerank,icon:const Icon(Icons.sort),label:const Text('AI精准重排')),
-      if(reranked)TextButton(onPressed:busy||voiceActive?null:()=>setState((){rows=List.of(semanticOriginal);reranked=false;status='已恢复语义服务原始排序。';}),child:const Text('恢复原排序')),
+      if(reranked)TextButton(onPressed:busy||voiceActive?null:()=>setState((){rows=List.of(semanticOriginal);reranked=false;status='已恢复初始检索排序。';}),child:const Text('恢复原排序')),
     ]),
     if(busy)const LinearProgressIndicator(),
     Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(status)),
-    for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Text('${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),onTap:()=>widget.openPoem(row))),
+    for(final row in rows)Card(child:ListTile(title:Text('${row['title']} · ${row['author']}'),subtitle:Text('${row['retrieval']??''}\n${row['content']}\n${row['reason']??''}',maxLines:6,overflow:TextOverflow.ellipsis),onTap:()=>widget.openPoem(row))),
   ]));
 }
 

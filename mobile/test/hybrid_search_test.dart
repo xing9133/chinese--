@@ -1,0 +1,28 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:poetry_atlas/hybrid_search.dart';
+import 'package:poetry_atlas/vector_compatibility.dart';
+
+void main(){
+  Map<String,Object?> poem(String id)=>{'id':id,'content':'原文'+id};
+  test('RRF rewards cross-engine overlap without replacing source text',(){
+    final result=HybridSearch.fuse([poem('a'),poem('b')],[poem('c'),poem('b'),poem('b')]);
+    expect(result.first['id'],'b');
+    expect(result.first['retrieval'],'向量 + 关键词');
+    expect(result.first['content'],'原文b');
+    expect(result.length,3);
+  });
+  test('pure vector and pure keyword fallback preserve unique results',(){
+    expect(HybridSearch.fuse([poem('a'),poem('a'),poem('b')],[]).map((x)=>x['id']),['a','b']);
+    expect(HybridSearch.fuse([],[poem('x')]).single['retrieval'],'关键词');
+    expect(HybridSearch.lexicalQueries('明月，故乡'),['明月，故乡','明月','故乡']);
+  });
+  test('cosine compares signed int8 and compatibility requires all three samples',(){
+    final a=List<int>.filled(1024,0);a[0]=127;
+    final b=List<int>.filled(1024,0);b[0]=-127;
+    expect(VectorCompatibility.cosine(a,a),1);
+    expect(VectorCompatibility.cosine(a,b),-1);
+    expect(const CompatibilityResult([0.99,0.98,0.91]).passed,isTrue);
+    expect(const CompatibilityResult([0.99,0.98,0.89]).passed,isFalse);
+    expect(const CompatibilityResult([1.0]).passed,isFalse);
+  });
+}

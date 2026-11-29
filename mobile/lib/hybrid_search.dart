@@ -1,0 +1,64 @@
+import 'dart:typed_data';
+import 'local_vectors.dart';
+import 'upstream_corpus.dart';
+
+class HybridResult {
+  const HybridResult(this.rows,this.vectorCount,this.keywordCount);
+  final List<Map<String,Object?>> rows;
+  final int vectorCount,keywordCount;
+}
+
+class HybridSearch {
+  static const rrfK=60;
+  // RRF merges ranks, not incomparable raw lexical and vector scores.
+  static List<Map<String,Object?>> fuse(List<Map<String,Object?>> vectors,List<Map<String,Object?>> keywords,{int limit=30}){
+    if(limit<1||limit>50)throw const FormatException('融合结果数量无效');
+    final rows=<String,Map<String,Object?>>{},scores=<String,double>{};
+    final origins=<String,Set<String>>{};
+    for(final entry in [(vectors,'向量'),(keywords,'关键词')]){
+      final seen=<String>{};
+      var rank=0;
+      for(final row in entry.$1){
+        final id=row['id'];
+        if(id is! String||id.isEmpty||!seen.add(id))continue;
+        rank++;
+        rows.putIfAbsent(id,()=>row);
+        scores[id]=(scores[id]??0)+1/(rrfK+rank);
+        origins.putIfAbsent(id,()=> <String>{}).add(entry.$2);
+      }
+    }
+    final ids=rows.keys.toList()..sort((a,b){
+      final c=scores[b]!.compareTo(scores[a]!);
+      if(c!=0)return c;
+      return a.compareTo(b);
+    });
+    return [for(final id in ids.take(limit)) {...rows[id]!,'retrieval':origins[id]!.join(' + '),'fusion_score':scores[id]}];
+  }
+  static List<String> lexicalQueries(String input){
+    final q=input.trim();
+    if(q.isEmpty||q.runes.length>200)throw const FormatException('查询长度无效');
+    // Only explicit phrases and complete input; no invented keywords.
+    final parts=q.split(RegExp(r'[\s，。；、！？,.!?;：:]+')).map((s)=>s.trim()).where((s)=>s.runes.length>=2&&s.runes.length<=16);
+    return <String>{q,...parts}.take(4).toList();
+  }
+  static Future<HybridResult> search(Int8List vector,String input)async{
+    final vectors=await LocalVectors.search(vector,limit:100);
+    final ranked=List<Map<String,Object?>>.of(vectors)..sort((a,b){
+      double score(Map<String,Object?> r)=>(r['vector_score'] as int)/16129+((r['classic'] as int? ??0)>0?0.05:0);
+      final c=score(b).compareTo(score(a));
+      return c!=0?c:(a['upstream_id'] as int).compareTo(b['upstream_id'] as int);
+    });
+    final db=await UpstreamCorpus.open();
+    if(db==null)throw StateError('原始诗库不可用');
+    final keywords=<Map<String,Object?>>[];
+    final seen=<String>{};
+    try{
+      for(final q in lexicalQueries(input)){
+        for(final row in await UpstreamCorpus.browse(db,query:q,limit:25)){
+          if(seen.add(row['id'] as String))keywords.add({...row,'verification':'本地原始诗库 · 关键词匹配'});
+        }
+      }
+    }finally{await db.close();}
+    return HybridResult(fuse(ranked,keywords),ranked.length,keywords.length);
+  }
+}
