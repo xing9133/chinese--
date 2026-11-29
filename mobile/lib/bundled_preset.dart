@@ -15,7 +15,7 @@ class BundledPreset {
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset(topic TEXT NOT NULL,source_id TEXT NOT NULL REFERENCES source(id),quote TEXT NOT NULL,score INTEGER NOT NULL,PRIMARY KEY(topic,source_id))');
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset_state(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, count INTEGER NOT NULL)');
     final installed=await store.db.query('bundled_preset_state',where:'id=1');
-    final manifest=await AssetManifest.load();
+    final manifest=await PoetryAssetManifest.load();
     final expected=manifest?.digest(asset);
     if(expected!=null&&installed.isNotEmpty&&installed.single['digest']==expected){
       final actual=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM bundled_preset'))??0;
