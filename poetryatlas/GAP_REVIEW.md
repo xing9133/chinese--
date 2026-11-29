@@ -1,0 +1,3 @@
+# Context-reviewed gap supplement
+
+Source: actual vector-audit workflow 46214686150, artifact 15290768223 (v0.8.0). 45 entries selected by AI inspection of candidate excerpts and surrounding original text. This is not human or scholarly approval. IDs and exact quotations must resolve against the checksum-verified upstream SQLite release. Original lexical scores retained; explicit exceptions to automatic cutoff are limited to this allowlist. No semantic-only filler. Topic quota and source/quote deduplication retained. Missing or unsuitable items are skipped. The remaining tolerance gap is intentionally retained. Actual build counts are authoritative.

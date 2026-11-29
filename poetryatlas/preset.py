@@ -178,6 +178,37 @@ def build(db, root, limit=50, threshold=65):
             if selected>=quota: break
         counts[topic]=dict(existing=len(known)-selected,added=selected,total=len(known),target=limit)
         print(topic,counts[topic],flush=True)
+    # Fixed source-ID/quote allowlist after AI contextual review of the actual
+    # vector-audit candidate artifact. Not human approval; preserve lexical scores.
+    # Never lower the global automatic threshold or pad gaps with unrelated works.
+    supplements=json.loads((root/"poetryatlas/gap_context_review.json").read_text(encoding="utf-8"))
+    gap_added=Counter()
+    used={t:{(records[i]["author"],records[i]["title"]) for i in topics[t]} for t in topics}
+    quotes={t:{normalize(records[i]["quote"]) for i in topics[t]} for t in topics}
+    for r in output:
+        poem=originals[r["source_id"]]
+        used[r["topic"]].add((poem["author"],poem["title"]))
+        quotes[r["topic"]].add(normalize(r["quote"]))
+    # Real release supplements are only used at standard production settings;
+    # callers using custom quotas or fixtures retain the original build behavior.
+    if limit==50 and threshold==65:
+        for t,pid,q,score in supplements["records"]:
+            if counts[t]["total"]>=limit:continue
+            item=db.execute("SELECT p.title,p.content,a.name,d.name FROM poems_zh_hans p LEFT JOIN authors_zh_hans a ON a.id=p.author_id LEFT JOIN dynasties_zh_hans d ON d.id=p.dynasty_id WHERE p.id=?",(pid,)).fetchone()
+            if item is None:continue
+            title,raw,author,dynasty=item
+            if not all(isinstance(x,str) and x.strip() for x in (title,author,dynasty)):continue
+            parts=json.loads(raw)
+            if not isinstance(parts,list) or not all(isinstance(x,str) for x in parts):continue
+            body="\n".join(parts)
+            if q not in body or len(q)>500 or len(body)>500000 or normalize(q) in quotes[t] or (author,title) in used[t]:continue
+            poem=dict(title=title,author=author,dynasty=dynasty,content=body)
+            ident=fingerprint(poem)
+            originals[ident]=dict(poem,id=ident)
+            output.append(dict(topic=t,source_id=ident,quote=q,score=score,selection="ai_context_review"))
+            used[t].add((author,title));quotes[t].add(normalize(q))
+            counts[t]["added"]+=1;counts[t]["total"]+=1;gap_added[t]+=1
+    print("AI context-reviewed gap additions:",json.dumps(dict(gap_added),ensure_ascii=False),flush=True)
     selected,priority_by_topic=choose_priority(output,originals,records)
     for r in output:
         r["priority"]=int((r["topic"],r["source_id"]) in selected)
