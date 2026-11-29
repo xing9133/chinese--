@@ -37,7 +37,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
   @override Widget build(BuildContext context){
     final poem=<String,Object?>{'title':widget.title,'author':widget.author,'dynasty':widget.dynasty,'content':widget.quote,'scope':'excerpt'};
     final key='excerpt:v1:'+jsonEncode([widget.dynasty,widget.author,widget.title,widget.quote]);
-    return Scaffold(appBar:AppBar(title:const Text('经典摘句'),actions:[
+    return Scaffold(appBar:AppBar(title:Text(widget.id.startsWith('preset_')?'自动精选摘句':'经典摘句'),actions:[
       IconButton(onPressed:busy?null:toggle,icon:Icon(saved?Icons.favorite:Icons.favorite_border),tooltip:'收藏名句'),
       IconButton(onPressed:()async{
         await Clipboard.setData(ClipboardData(text:'${widget.quote}\n——${widget.author}《${widget.title}》'));
@@ -49,7 +49,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
       const SizedBox(height:20),
       SelectableText(widget.quote,textAlign:TextAlign.center,style:const TextStyle(fontSize:24,height:1.8)),
       const SizedBox(height:12),
-      const Text('本页为内置精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),
+      Text(widget.id.startsWith('preset_')?'本摘句来自真实诗库的自动筛选，主题相关性未经人工审核；赏析仅针对当前摘句。':'本页为基础精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:poem))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(store:widget.store,poem:poem))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
       RecitationPanel(text:widget.quote),

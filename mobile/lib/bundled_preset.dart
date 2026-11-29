@@ -11,6 +11,16 @@ import 'asset_manifest.dart';
 class BundledPreset {
   static const asset='assets/bundled_preset.json';
   static int count=0;
+  static int distinctExcerpts=0;
+  static Map<String,int> _topicCounts=const {};
+  static int topicCount(String topic)=>_topicCounts[topic]??0;
+  static Future<void> refreshStats(PoetryStore store)async{
+    final rows=await store.db.rawQuery('SELECT topic,COUNT(*) AS n FROM bundled_preset GROUP BY topic');
+    _topicCounts=Map.unmodifiable({for(final row in rows)row['topic'] as String:row['n'] as int});
+    count=_topicCounts.values.fold<int>(0,(a,b)=>a+b);
+    distinctExcerpts=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM (SELECT DISTINCT source_id,quote FROM bundled_preset)'))??0;
+  }
+  static String excerptId(String sourceId,String quote)=>'preset_'+sha256.convert(utf8.encode(jsonEncode([sourceId,quote]))).toString();
   static Future<void> install(PoetryStore store)async{
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset(topic TEXT NOT NULL,source_id TEXT NOT NULL REFERENCES source(id),quote TEXT NOT NULL,score INTEGER NOT NULL,PRIMARY KEY(topic,source_id))');
     await store.db.execute('CREATE TABLE IF NOT EXISTS bundled_preset_state(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, count INTEGER NOT NULL)');
@@ -19,7 +29,7 @@ class BundledPreset {
     final expected=manifest?.digest(asset);
     if(expected!=null&&installed.isNotEmpty&&installed.single['digest']==expected){
       final actual=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM bundled_preset'))??0;
-      if(actual==installed.single['count']){count=actual;return;}
+      if(actual==installed.single['count']){await refreshStats(store);return;}
     }
     final raw=await rootBundle.loadString(asset);
     final bytes=utf8.encode(raw);
@@ -28,7 +38,7 @@ class BundledPreset {
     if(expected!=null&&expected!=digest)throw const FormatException('内置推荐包与构建清单不匹配');
     if(installed.isNotEmpty&&installed.single['digest']==digest){
       final actual=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM bundled_preset'))??0;
-      if(actual==installed.single['count']){count=actual;return;}
+      if(actual==installed.single['count']){await refreshStats(store);return;}
     }
     final obj=jsonDecode(raw);
     if(obj is! Map||obj['format']!='poetryatlas-bundled-preset'||obj['version']!=1||obj['mode']!='automatic_unreviewed'||obj['originals'] is! List||obj['records'] is! List)throw const FormatException('内置推荐包格式错误');
@@ -66,7 +76,7 @@ class BundledPreset {
       await batch.commit(noResult:true);
       await txn.insert('bundled_preset_state',{'id':1,'digest':digest,'count':validated.length},conflictAlgorithm:ConflictAlgorithm.replace);
     });
-    count=Sqflite.firstIntValue(await store.db.rawQuery('SELECT COUNT(*) FROM bundled_preset'))??0;
+    await refreshStats(store);
   }
   static Future<List<Map<String,Object?>>> browse(PoetryStore store,String topic)=>store.db.rawQuery('SELECT s.*,p.quote,p.score FROM bundled_preset p JOIN source s ON s.id=p.source_id WHERE p.topic=? ORDER BY p.score DESC,p.source_id',[topic]);
 }
