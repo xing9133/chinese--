@@ -254,7 +254,7 @@ class _FreeSeekState extends State<FreeSeek>{
       'comfort'=>'先理解当前感受，再寻找温柔、克制的陪伴与安慰。',
       'encouragement'=>'优先寻找希望、勇气、坚持和重新出发的作品。',
       _=>'优先寻找真正表达相近情绪的作品，不把悲观自动改写成励志。',
-    },style:Theme.of(context).textTheme.bodySmall),
+    }+' 此取向仅用于“一键智能寻诗”。',style:Theme.of(context).textTheme.bodySmall),
     Wrap(spacing:8,children:[
       OutlinedButton(onPressed:busy||voiceActive?null:()=>run(false),child:const Text('本地搜索')),
       TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('自定义语义服务')),
