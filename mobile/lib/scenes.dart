@@ -1,8 +1,12 @@
 // Curated public-domain classical excerpts. Topic associations are editorial,
 // not claims about the original author's intentions. No AI-generated poems.
 class ClassicExcerpt {
-  const ClassicExcerpt(this.dynasty,this.author,this.title,this.quote);
+  const ClassicExcerpt(this.dynasty,this.author,this.title,this.quote,{
+    this.sourceWork,this.sourceEdition,this.sourceLocation,this.sourceUrl,this.license,this.verification,
+  });
   final String dynasty,author,title,quote;
+  final String? sourceWork,sourceEdition,sourceLocation,sourceUrl,license,verification;
+  bool get hasVerifiedProvenance=>sourceWork!=null&&sourceEdition!=null&&sourceLocation!=null&&license=='PD'&&verification=='two-source-checked';
 }
 const baseClassics=<String,ClassicExcerpt>{
   'dingfengbo':ClassicExcerpt('宋','苏轼','定风波','回首向来萧瑟处，归去，也无风雨也无晴。'),
