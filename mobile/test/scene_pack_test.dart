@@ -22,6 +22,31 @@ void main(){
     final covered=catalog.excerpts.values.where((e)=>seedPoems.any((p)=>p.author==e.author&&p.title==e.title&&PoetryStore.normalized(p.content).contains(PoetryStore.normalized(e.quote))));
     expect(covered.length,287);
   });
+  test('legacy v1 remains compatible while Ming-Qing records require verified PD provenance in v2',(){
+    final base=SceneCatalog.baseline();
+    final topic=base.groups.first.scenes.first.name;
+    final legacy={'format':'poetryatlas-scene-pack','version':1,'id':'legacy-pack','records':[],'links':[]};
+    expect(()=>applyScenePack(base,jsonEncode(legacy)),returnsNormally);
+
+    final missing={'format':'poetryatlas-scene-pack','version':2,'id':'missing-provenance','records':[
+      {'id':'ming_missing','dynasty':'明','author':'测试作者','title':'测试作品','quote':'测试摘句内容','topics':[topic]}
+    ],'links':[]};
+    expect(()=>applyScenePack(base,jsonEncode(missing)),throwsFormatException);
+
+    final restricted={'format':'poetryatlas-scene-pack','version':2,'id':'restricted-provenance','records':[
+      {'id':'qing_restricted','dynasty':'清','author':'测试作者','title':'测试作品','quote':'测试摘句内容','topics':[topic],
+       'source_work':'测试总集','source_edition':'测试版本','source_location':'卷一','license':'non-commercial','verification':'two-source-checked'}
+    ],'links':[]};
+    expect(()=>applyScenePack(base,jsonEncode(restricted)),throwsFormatException);
+
+    final verified={'format':'poetryatlas-scene-pack','version':2,'id':'verified-ming-qing','records':[
+      {'id':'ming_verified','dynasty':'明','author':'测试作者','title':'测试作品','quote':'测试摘句内容','topics':[topic],
+       'source_work':'测试总集','source_edition':'测试版本','source_location':'卷一','license':'PD','verification':'two-source-checked'}
+    ],'links':[]};
+    final pack=applyScenePack(base,jsonEncode(verified));
+    expect(pack.catalog.excerpts['ming_verified']!.hasVerifiedProvenance,isTrue);
+    expect(pack.catalog.excerpts['ming_verified']!.sourceWork,'测试总集');
+  });
   test('reject ID collisions, unknown themes and missing references atomically',(){
     final base=SceneCatalog.baseline();
     final raw={'format':'poetryatlas-scene-pack','version':1,'id':'test','records':[],'links':[{'id':'dingfengbo','topics':['unknown']}]};
