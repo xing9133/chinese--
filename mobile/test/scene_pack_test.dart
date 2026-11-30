@@ -27,6 +27,8 @@ void main(){
     final topic=base.groups.first.scenes.first.name;
     final legacy={'format':'poetryatlas-scene-pack','version':1,'id':'legacy-pack','records':[],'links':[]};
     expect(()=>applyScenePack(base,jsonEncode(legacy)),returnsNormally);
+    final oldMing={...legacy,'records':[{'id':'legacy_ming','dynasty':'明','author':'测试作者','title':'测试作品','quote':'旧版测试摘句','topics':[topic]}]};
+    expect(applyScenePack(base,jsonEncode(oldMing)).catalog.excerpts['legacy_ming']!.hasVerifiedProvenance,isFalse);
 
     final missing={'format':'poetryatlas-scene-pack','version':2,'id':'missing-provenance','records':[
       {'id':'ming_missing','dynasty':'明','author':'测试作者','title':'测试作品','quote':'测试摘句内容','topics':[topic]}

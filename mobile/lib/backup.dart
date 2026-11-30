@@ -5,10 +5,11 @@ import 'store.dart';
 import 'notes.dart';
 
 const maxBackupBytes=50*1024*1024;
+const optionalProvenance={'source_work','source_edition','source_location','source_url','license','verification'};
 const backupColumns=<String,List<String>>{
   'source':['id','title','author','dynasty','content'],
   'favorites':['id','note','saved_at'],
-  'excerpt_favorites':['id','title','author','dynasty','quote','saved_at'],
+  'excerpt_favorites':['id','title','author','dynasty','quote','saved_at','source_work','source_edition','source_location','source_url','license','verification'],
   'journal':['day','title','body','poem_title','author','dynasty','quote','scope','updated_at'],
   'ai_notes':['cache_key','payload','model','usage','created_at'],
 };
@@ -44,6 +45,7 @@ Map<String,List<Map<String,Object?>>> parsePersonal(List<int> bytes){
       final row=<String,Object?>{};
       for(final column in entry.value){
         final value=item[column];
+        if(entry.key=='excerpt_favorites'&&optionalProvenance.contains(column)&&value==null){row[column]=null;continue;}
         if(value is! String||value.length>500000)throw const FormatException('备份字段无效');
         row[column]=value;
       }
@@ -57,7 +59,7 @@ Map<String,List<Map<String,Object?>>> parsePersonal(List<int> bytes){
       }
       if(entry.key=='ai_notes'){
         final cacheKey=row['cache_key'] as String;
-        if(!(RegExp(r'^poem:v1:[a-f0-9]{64}$').hasMatch(cacheKey)||cacheKey.startsWith('excerpt:v1:')))throw const FormatException('赏析键无效');
+        if(!(RegExp(r'^poem:v1:[a-f0-9]{64}$').hasMatch(cacheKey)||cacheKey.startsWith('excerpt:v1:')||cacheKey.startsWith('excerpt:v2:')))throw const FormatException('赏析键无效');
         row['payload']=jsonEncode(validateNotes(jsonDecode(row['payload'] as String)));
         final usage=jsonDecode(row['usage'] as String);
         if(usage is! Map)throw const FormatException('用量无效');

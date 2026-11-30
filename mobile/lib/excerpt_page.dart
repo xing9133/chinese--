@@ -40,7 +40,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
   }
   @override Widget build(BuildContext context){
     final poem=<String,Object?>{'title':widget.title,'author':widget.author,'dynasty':widget.dynasty,'content':widget.quote,'scope':'excerpt'};
-    final key='excerpt:v2:'+jsonEncode([widget.dynasty,widget.author,widget.title,widget.quote,widget.sourceWork,widget.sourceEdition,widget.sourceLocation]);
+    final key='excerpt:v1:'+jsonEncode([widget.dynasty,widget.author,widget.title,widget.quote]);
     final licenseLabel=widget.license??'未注明';
     final verificationLabel=widget.verification??'未注明';
     return Scaffold(appBar:AppBar(title:Text(widget.id.startsWith('preset_')?'自动精选摘句':'经典摘句'),actions:[
@@ -57,7 +57,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
       SelectableText(widget.quote,textAlign:TextAlign.center,style:const TextStyle(fontSize:24,height:1.8)),
       const SizedBox(height:12),
       Text(widget.verification=='two-source-checked'
-        ?'本摘句已按标注底本与独立来源核对；主题关联属于现代阅读视角，不代表作者原始创作意图。'
+        ?'内容包声明已按底本和独立来源核对；APP校验来源字段，不替代学术校勘。'
         :widget.id.startsWith('preset_')
           ?'本摘句来自真实诗库的自动筛选，主题相关性未经人工审核；赏析仅针对当前摘句。'
           :'本页为基础精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),

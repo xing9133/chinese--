@@ -104,18 +104,18 @@ class LocalVectors {
       if(await file.exists())await file.delete();
     }finally{_busy=false;}
   }
-  static Future<List<Map<String,Object?>>> search(Int8List vector,{int limit=30,void Function(String)? onPhase})async{
+  static Future<List<Map<String,Object?>>> search(Int8List vector,{int limit=30,String scope='all',void Function(String)? onPhase})async{
     if(_busy)throw StateError('向量库正在使用');
-    if(vector.length!=1024||limit<1||limit>100)throw const FormatException('向量检索参数无效');
+    if(vector.length!=1024||limit<1||limit>100||!UpstreamCorpus.scopes.contains(scope))throw const FormatException('向量检索参数无效');
     _busy=true;
     try{
       final state=await _state();
       if(state==null)throw StateError('请先安装并核验向量库');
-      final cacheKey=LocalRankCache.key(state,vector,limit);
+      final cacheKey=LocalRankCache.key(state,vector,limit,scope:scope);
       final cached=_rankCache.get(cacheKey);
       onPhase?.call(cached==null?'Android原生向量扫描':'本地向量排名缓存命中');
       final hits=cached??await _channel.invokeListMethod<dynamic>('rank',{'vector':await path(),'query':Uint8List.view(vector.buffer,vector.offsetInBytes,vector.lengthInBytes),
-        'count':state['count'],'fingerprint':state['fingerprint'],'limit':limit});
+        'count':state['count'],'fingerprint':state['fingerprint'],'limit':limit,'scope':scope,if(scope!='all')'corpus':await UpstreamCorpus.path()});
       if(hits==null)throw const FormatException('向量结果无效');
       onPhase?.call('候选作品原文核验');
       final db=await UpstreamCorpus.open();
@@ -159,9 +159,9 @@ class LocalRankCache {
   LocalRankCache({this.capacity=4});
   final int capacity;
   final _items=<String,List<dynamic>>{};
-  static String key(Map state,Int8List vector,int limit)=>sha256.convert(utf8.encode(jsonEncode([
+  static String key(Map state,Int8List vector,int limit,{String scope='all'})=>sha256.convert(utf8.encode(jsonEncode([
     state['release'],state['count'],state['fingerprint'],state['vectorDigest'],state['corpusDigest'],
-    state['vectorSize'],state['corpusSize'],state['vectorModified'],state['corpusModified'],limit,
+    state['vectorSize'],state['corpusSize'],state['vectorModified'],state['corpusModified'],limit,scope,
     base64Encode(Uint8List.view(vector.buffer,vector.offsetInBytes,vector.lengthInBytes))
   ]))).toString();
   static List<dynamic> copy(List<dynamic> rows)=>[for(final row in rows)

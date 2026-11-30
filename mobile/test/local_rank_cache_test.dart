@@ -11,6 +11,7 @@ void main(){
     expect(LocalRankCache.key({...s,'vectorModified':3},v,100),isNot(k));
     expect(LocalRankCache.key({...s,'corpusModified':3},v,100),isNot(k));
     expect(LocalRankCache.key(s,v,30),isNot(k));
+    expect(LocalRankCache.key(s,v,100,scope:'core'),isNot(k));
     expect(LocalRankCache.key(s,Int8List.fromList([1,2]),100),isNot(k));
   });
   test('cache bounds entries and copies mutable hash bytes',(){

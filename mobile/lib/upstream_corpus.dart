@@ -47,14 +47,29 @@ class UpstreamCorpus {
     if(body.trim().isEmpty||title.trim().isEmpty)throw const FormatException('空诗词');
     return {...SeedPoem(dynasty,author,title,body).row,'classic':(row['anthology'] as int? ??0)>0?1:0,'upstream_id':row['id']};
   }
-  static Future<List<Map<String,Object?>>> browse(Database db,{String query='',bool traditional=false,int offset=0,int limit=50})async{
+  static const scopes={'all','poetry','core','balanced'};
+  static String scopeLabel(String scope)=>switch(scope){
+    'core'=>'经典选本限定',
+    'poetry'=>'诗词曲全范围',
+    'balanced'=>'经典优先 · 诗词曲',
+    _=>'完整古典文献库',
+  };
+  static String scopePredicate(String scope){
+    if(!scopes.contains(scope))throw const FormatException('检索范围无效');
+    if(scope=='all')return '';
+    const poetry='(p.type_id BETWEEN 10 AND 39 OR p.type_id BETWEEN 50 AND 59 OR p.type_id BETWEEN 70 AND 79)';
+    return scope=='core'?'$poetry AND p.anthology>0':poetry;
+  }
+  static Future<List<Map<String,Object?>>> browse(Database db,{String query='',bool traditional=false,int offset=0,int limit=50,String scope='all'})async{
     if(query.length>300||offset<0||limit<1||limit>500)throw const FormatException('搜索参数无效');
     final s=traditional?'hant':'hans';
     final q=query.trim();
     final aliases=traditional?<PoemEdition>[]:PoemEdition.matchingQuery(q);
     final extra=<String>[for(final e in aliases)...[e.author,e.title]];
     final aliasClause=aliases.isEmpty?'':' OR '+List.filled(aliases.length,'(a.name=? AND p.title=?)').join(' OR ');
-    final where=q.isEmpty?'':'WHERE (instr(p.title,?)>0 OR instr(p.content,?)>0 OR instr(a.name,?)>0 OR instr(d.name,?)>0$aliasClause)';
+    final scopeSql=scopePredicate(scope);
+    final conditions=[if(scopeSql.isNotEmpty)scopeSql,if(q.isNotEmpty)'(instr(p.title,?)>0 OR instr(p.content,?)>0 OR instr(a.name,?)>0 OR instr(d.name,?)>0$aliasClause)'];
+    final where=conditions.isEmpty?'':'WHERE '+conditions.join(' AND ');
     final rank=q.isEmpty?'p.id':'(CASE WHEN p.title=? THEN 100 ELSE 0 END + CASE WHEN instr(p.title,?)>0 THEN 25 ELSE 0 END + CASE WHEN a.name=? THEN 20 ELSE 0 END + CASE WHEN instr(p.content,?)>0 THEN 10 ELSE 0 END + CASE WHEN p.anthology>0 THEN 5 ELSE 0 END) DESC,p.id';
     final rows=await db.rawQuery('SELECT p.id,p.title,p.content,p.anthology,a.name AS author,d.name AS dynasty FROM poems_zh_$s p LEFT JOIN authors_zh_$s a ON a.id=p.author_id LEFT JOIN dynasties_zh_$s d ON d.id=p.dynasty_id $where ORDER BY $rank LIMIT ? OFFSET ?',[if(q.isNotEmpty)...[q,q,q,q,...extra,q,q,q,q],limit,offset]);
     return rows.map(adapt).toList();

@@ -52,6 +52,20 @@ jobs:
             zstd -d --long=27 -c "$file" > poetry.db
           fi
           cd "$GITHUB_WORKSPACE"
+          python - <<'PY'
+          import sqlite3,os,json
+          db=sqlite3.connect(os.path.join(os.environ["RUNNER_TEMP"],"poetry-data","poetry.db"))
+          poetry="(type_id BETWEEN 10 AND 39 OR type_id BETWEEN 50 AND 59 OR type_id BETWEEN 70 AND 79)"
+          stats={"total":db.execute("SELECT COUNT(*) FROM poems_zh_hans").fetchone()[0],
+                 "poetry":db.execute("SELECT COUNT(*) FROM poems_zh_hans WHERE "+poetry).fetchone()[0],
+                 "anthology_poetry":db.execute("SELECT COUNT(*) FROM poems_zh_hans WHERE "+poetry+" AND anthology>0").fetchone()[0],
+                 "types":db.execute("SELECT type_id,COUNT(*) FROM poems_zh_hans GROUP BY type_id ORDER BY type_id").fetchall(),
+                 "dynasties":db.execute("SELECT d.name,COUNT(*) FROM poems_zh_hans p LEFT JOIN dynasties_zh_hans d ON d.id=p.dynasty_id GROUP BY d.name ORDER BY d.name").fetchall(),
+                 "authors":db.execute("SELECT a.name,COUNT(*) FROM poems_zh_hans p JOIN authors_zh_hans a ON a.id=p.author_id WHERE a.name IN ('李清照','晏殊','纳兰性德','于谦','杨慎','郑燮') GROUP BY a.name").fetchall()}
+          assert stats["total"]==343333 and 0<stats["anthology_poetry"]<=stats["poetry"]<=stats["total"]
+          print("RC15_SCOPE_AUDIT "+json.dumps(stats,ensure_ascii=False))
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: print("### Corpus scope audit\n\n"+json.dumps(stats,ensure_ascii=False),file=f)
+          PY
           python -m unittest poetryatlas.test_preset -v
           python -m poetryatlas.preset --db "$RUNNER_TEMP/poetry-data/poetry.db" --output mobile/assets/bundled_preset.json --limit 50 --threshold 65
           python - <<'PY'

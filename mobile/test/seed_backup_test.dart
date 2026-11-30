@@ -18,6 +18,11 @@ void main(){
     final parsed=parsePersonal(utf8.encode(jsonEncode(fixture)));
     expect(parsed.keys.toSet(),backupColumns.keys.toSet());
     expect(parsed.containsKey('apiKey'),isFalse);
+    final old={'id':'e','title':'题','author':'作者','dynasty':'清','quote':'摘句','saved_at':'2026-01-01'};
+    final restored=parsePersonal(utf8.encode(jsonEncode({...fixture,'excerpt_favorites':[old]})));
+    expect(restored['excerpt_favorites']!.single['source_work'],isNull);
+    final withSource=parsePersonal(utf8.encode(jsonEncode({...fixture,'excerpt_favorites':[{...old,'source_work':'底本'}]})));
+    expect(withSource['excerpt_favorites']!.single['source_work'],'底本');
     expect(()=>parsePersonal(utf8.encode(jsonEncode({...fixture,'version':2}))),throwsFormatException);
     expect(()=>parsePersonal(utf8.encode(jsonEncode({...fixture,'source':[{'id':'bad'}]}))),throwsFormatException);
   });

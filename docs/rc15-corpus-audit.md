@@ -123,3 +123,7 @@
 
 ---
 *本审计是RC15的实施基线。数量来自所引用仓库的发布说明/构建报告及RC14实际资源统计；候选语料的许可和版本仍须逐条核验，不能把上游仓库的整体许可等同于文本许可。*
+
+## RC15 implementation checkpoint
+
+The upstream type_id ranges 10–39, 50–59 and 70–79 define the explicit poetry/ci/qu/Shijing/Chuci scope; 99 and null stay available in all-corpus mode. Anthology bitmask >0 defines the initial core subset, not a claim of human-reviewed quality. Balanced mode reserves up to one quarter of native candidates for anthology-marked poems within a single full scan. The real build audit records actual scope counts, dynasty and selected author counts. V1 legacy packs remain readable; new v2 provenance is a declaration rather than an independent verification by the app. Backups preserve optional source metadata. The 100–150 Ming-Qing supplement and a larger audited core are still pending; no unverified text is bundled.

@@ -88,28 +88,61 @@ class MainActivity : FlutterActivity() {
         } }
     }
     private data class Hit(val id:Long,val score:Int,val hash:ByteArray)
-    private fun rank(vector:File,q:ByteArray,count:Int,fingerprint:String,limit:Int):List<Map<String,Any>> {
+    // Scope uses upstream v0.8.0 type IDs and anthology bitmask, not AI guesses.
+    private fun rank(vector:File,q:ByteArray,count:Int,fingerprint:String,limit:Int,scope:String="all",corpus:File?=null):List<Map<String,Any>> {
         require(q.size==dims && q.any{it.toInt()!=0} && limit in 1..1000)
-        val heap=PriorityQueue<Hit>(compareBy<Hit>{it.score}.thenByDescending{it.id})
-        ro(vector).use { db ->
-            val m=meta(db); require(m["fingerprint"]==fingerprint && m["poem_count"]!!.toInt()==count)
-            var scanned=0
-            db.rawQuery("SELECT id,vector,text_hash FROM vectors ORDER BY id",null).use { c ->
-                while(c.moveToNext()) {
-                    val id=c.getLong(0); val v=c.getBlob(1); require(v.size==dims)
-                    var score=0
-                    for(i in v.indices) score+=q[i].toInt()*v[i].toInt()
-                    val worst=heap.peek()
-                    if(heap.size<limit || (worst!=null && (score>worst.score || (score==worst.score && id<worst.id)))) {
-                        if(heap.size>=limit) heap.poll()
-                        heap.offer(Hit(id,score,c.getBlob(2)))
-                    }
-                    scanned++
-                }
+        require(scope in setOf("all","poetry","core","balanced"))
+        val order=compareBy<Hit>{it.score}.thenByDescending{it.id}
+        val heap=PriorityQueue<Hit>(order)
+        val core=PriorityQueue<Hit>(order)
+        val coreLimit=maxOf(1,limit/4)
+        fun offer(h:PriorityQueue<Hit>,cap:Int,id:Long,score:Int,hash:()->ByteArray) {
+            val worst=h.peek()
+            if(h.size<cap || (worst!=null && (score>worst.score || (score==worst.score && id<worst.id)))) {
+                if(h.size>=cap) h.poll()
+                h.offer(Hit(id,score,hash()))
             }
-            require(scanned==count)
         }
-        return heap.sortedWith(compareByDescending<Hit>{it.score}.thenBy{it.id}).map { mapOf("id" to it.id,"score" to it.score,"hash" to it.hash) }
+        val corpusDb=if(scope=="all") null else ro(requireNotNull(corpus))
+        try {
+            val metadata=corpusDb?.rawQuery("SELECT id,type_id,anthology FROM poems_zh_hans ORDER BY id",null)
+            try {
+                ro(vector).use { db ->
+                    val m=meta(db); require(m["fingerprint"]==fingerprint && m["poem_count"]!!.toInt()==count)
+                    var scanned=0
+                    db.rawQuery("SELECT id,vector,text_hash FROM vectors ORDER BY id",null).use { c ->
+                        while(c.moveToNext()) {
+                            val id=c.getLong(0)
+                            scanned++
+                            var marked=false
+                            if(metadata!=null) {
+                                require(metadata.moveToNext() && metadata.getLong(0)==id) { "Scope corpus IDs mismatch" }
+                                val type=if(metadata.isNull(1)) -1 else metadata.getInt(1)
+                                val poetry=type in 10..39 || type in 50..59 || type in 70..79
+                                marked=metadata.getInt(2)>0
+                                if(!poetry || (scope=="core" && !marked)) continue
+                            }
+                            val v=c.getBlob(1); require(v.size==dims)
+                            var score=0
+                            for(i in v.indices) score+=q[i].toInt()*v[i].toInt()
+                            offer(heap,limit,id,score){c.getBlob(2)}
+                            if(scope=="balanced" && marked) offer(core,coreLimit,id,score){c.getBlob(2)}
+                        }
+                    }
+                    require(scanned==count && (metadata==null || !metadata.moveToNext()))
+                }
+            } finally { metadata?.close() }
+        } finally { corpusDb?.close() }
+        val descending=compareByDescending<Hit>{it.score}.thenBy{it.id}
+        // Reserve a quarter of candidates for genuine anthology-marked poems,
+        // then fill remaining slots by exact similarity; do not pad with duplicates.
+        val selected=linkedMapOf<Long,Hit>()
+        for(hit in core.sortedWith(descending)) selected[hit.id]=hit
+        for(hit in heap.sortedWith(descending)) {
+            if(selected.size>=limit) break
+            selected.putIfAbsent(hit.id,hit)
+        }
+        return selected.values.sortedWith(descending).map { mapOf("id" to it.id,"score" to it.score,"hash" to it.hash) }
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -139,7 +172,7 @@ class MainActivity : FlutterActivity() {
                     val answer:Any=when(call.method) {
                         "decompress" -> decompress(checked(call.argument<String>("src")!!),checked(call.argument<String>("dst")!!))
                         "verify" -> verify(checked(call.argument<String>("vector")!!),checked(call.argument<String>("corpus")!!))
-                        else -> rank(checked(call.argument<String>("vector")!!),call.argument<ByteArray>("query")!!,call.argument<Int>("count")!!,call.argument<String>("fingerprint")!!,call.argument<Int>("limit")!!)
+                        else -> rank(checked(call.argument<String>("vector")!!),call.argument<ByteArray>("query")!!,call.argument<Int>("count")!!,call.argument<String>("fingerprint")!!,call.argument<Int>("limit")!!,call.argument<String>("scope")?:"all",call.argument<String>("corpus")?.let{checked(it)})
                     }
                     runOnUiThread { result.success(answer) }
                 } catch(e:Exception) { runOnUiThread { result.error("VECTOR_ERROR",e.message?:"Vector operation failed",null) } }

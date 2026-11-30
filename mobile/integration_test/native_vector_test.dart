@@ -43,7 +43,7 @@ void main(){
       final digest=BytesBuilder();
       try{
         await db.execute('CREATE TABLE authors_zh_hans(id INTEGER PRIMARY KEY,name TEXT)');
-        await db.execute('CREATE TABLE poems_zh_hans(id INTEGER PRIMARY KEY,title TEXT,content TEXT,author_id INTEGER, dynasty_id INTEGER, anthology INTEGER)');
+        await db.execute('CREATE TABLE poems_zh_hans(id INTEGER PRIMARY KEY,title TEXT,content TEXT,author_id INTEGER, dynasty_id INTEGER, anthology INTEGER, type_id INTEGER)');
         await db.insert('authors_zh_hans',{'id':1,'name':'测试作者'});
         await db.execute('CREATE TABLE dynasties_zh_hans(id INTEGER PRIMARY KEY,name TEXT)');
         await db.insert('dynasties_zh_hans',{'id':1,'name':'测试朝代'});
@@ -51,7 +51,7 @@ void main(){
         await vb.execute('CREATE TABLE vectors(id INTEGER PRIMARY KEY,text_hash BLOB NOT NULL,vector BLOB NOT NULL)');
         for(final id in [1,2,3,4]){
           final title='测试作品$id',parts=['用于原生接口测试的文本$id','并非真实诗库'];
-          await db.insert('poems_zh_hans',{'id':id,'title':title,'content':jsonEncode(parts),'author_id':1,'dynasty_id':1,'anthology':0});
+          await db.insert('poems_zh_hans',{'id':id,'title':title,'content':jsonEncode(parts),'author_id':1,'dynasty_id':1,'anthology':id==4?1:0,'type_id':id==2?60:10});
           final hash=LocalVectors.textHash(title,'测试作者',parts);
           final data=ByteData(8)..setUint64(0,id,Endian.big);
           digest.add(data.buffer.asUint8List());digest.add(hash);
@@ -73,6 +73,12 @@ void main(){
       final hits=(await channel.invokeListMethod<dynamic>('rank',args))!.cast<Map>();
       expect(hits.map((r)=>r['id']).toList(),[1,2,4,3]);
       expect(hits.map((r)=>r['score']).toList(),[16129,16129,0,-16129]);
+      final core=(await channel.invokeListMethod<dynamic>('rank',{...args,'scope':'core','corpus':corpus}))!.cast<Map>();
+      expect(core.map((r)=>r['id']).toList(),[4]);
+      final poetic=(await channel.invokeListMethod<dynamic>('rank',{...args,'scope':'poetry','corpus':corpus}))!.cast<Map>();
+      expect(poetic.map((r)=>r['id']).toList(),[1,4,3]);
+      final balanced=(await channel.invokeListMethod<dynamic>('rank',{...args,'scope':'balanced','corpus':corpus,'limit':2}))!.cast<Map>();
+      expect(balanced.map((r)=>r['id']).toList(),[1,4]);
       final limited=(await channel.invokeListMethod<dynamic>('rank',{...args,'limit':2}))!.cast<Map>();
       expect(limited.map((r)=>r['id']).toList(),[1,2]);
       await expectLater(channel.invokeListMethod<dynamic>('rank',{...args,'fingerprint':'bad'}),throwsA(isA<PlatformException>()));
@@ -107,6 +113,10 @@ void main(){
         expect(natural.vectorCount,4);
         expect(natural.rows.first['title'],'测试作品1');
         expect(natural.rows.every((r)=>r['retrieval']=='向量'),isTrue);
+        final restricted=await HybridSearch.search(Int8List.view(q.buffer),'测试作品2',scope:'core');
+        expect(restricted.rankCacheHit,isFalse);
+        expect(restricted.keywordCount,0);
+        expect(restricted.rows.map((r)=>r['upstream_id']).toList(),[4]);
         // The artificial vector deliberately encodes the expected test order;
         // this tests transport and lookup, not semantic quality.
       }finally{for(final f in [vm,cm,vp,cp]){if(await f.exists())await f.delete();}}

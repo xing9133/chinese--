@@ -89,14 +89,14 @@ ScenePack applyScenePack(SceneCatalog base,String raw){
     final license=optionalText('license',30);
     final verification=optionalText('verification',40);
     if(sourceUrl!=null&&!sourceUrl.startsWith('https://'))throw const FormatException('出处链接必须使用HTTPS');
-    if(dynasty=='明'||dynasty=='清'){
-      if(packVersion!=2)throw const FormatException('新增明清精选记录必须使用Scene Pack v2');
+    // Legacy imports remain readable. Only v2 records declare audited provenance.
+    if(packVersion==2){
       if(sourceWork==null||sourceEdition==null||sourceLocation==null||license!='PD'||verification!='two-source-checked'){
         throw const FormatException('明清精选记录必须提供底本、版本、卷页、PD许可和双来源核验信息');
       }
     }
     final p=ClassicExcerpt(dynasty,author,title,quote,sourceWork:sourceWork,sourceEdition:sourceEdition,
-      sourceLocation:sourceLocation,sourceUrl:sourceUrl,license:license,verification:verification);
+      sourceLocation:sourceLocation,sourceUrl:sourceUrl,license:license,verification:packVersion==2?verification:null);
     if(PoetryStore.normalized(p.quote).runes.length<4||!identities.add(identity(p)))throw const FormatException('摘句过短或重复，请使用已有ID关联');
     excerpts[id]=p;
     attach(id,item['topics']);

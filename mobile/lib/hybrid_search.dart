@@ -64,10 +64,10 @@ class HybridSearch {
     }
     return queries.take(8).toList();
   }
-  static Future<HybridResult> search(Int8List vector,String input,{List<String> expandedKeywords=const [],void Function(String)? onPhase})async{
+  static Future<HybridResult> search(Int8List vector,String input,{List<String> expandedKeywords=const [],String scope='all',void Function(String)? onPhase})async{
     final watch=Stopwatch()..start();
     var rankCacheHit=false;
-    final vectors=await LocalVectors.search(vector,limit:100,onPhase:(p){if(p=='本地向量排名缓存命中')rankCacheHit=true;onPhase?.call(p);});
+    final vectors=await LocalVectors.search(vector,limit:100,scope:scope,onPhase:(p){if(p=='本地向量排名缓存命中')rankCacheHit=true;onPhase?.call(p);});
     onPhase?.call('向量候选排序');
     final ranked=List<Map<String,Object?>>.of(vectors)..sort((a,b){
       double score(Map<String,Object?> r)=>(r['vector_score'] as int)/16129+((r['classic'] as int? ??0)>0?0.05:0);
@@ -85,7 +85,7 @@ class HybridSearch {
       if(db==null)throw StateError('原始诗库不可用');
       try{
         for(final q in lexicalQueries(input,expanded:expandedKeywords)){
-          for(final row in await UpstreamCorpus.browse(db,query:q,limit:20)){
+          for(final row in await UpstreamCorpus.browse(db,query:q,limit:20,scope:scope)){
             if(seen.add(row['id'] as String))keywords.add({...row,'verification':'本地原始诗库 · 关键词匹配'});
             if(keywords.length>=160)break;
           }
