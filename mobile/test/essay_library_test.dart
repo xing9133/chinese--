@@ -29,6 +29,13 @@ void main(){
       expect(e.exercise,isNotEmpty);
     }
   });
+  test('bundled loader merges the three offline essay packs',()async{
+    final lib=await EssayLibrary.load();
+    expect(lib.essays.length,12);
+    for(final topic in ['遭遇挫折','坚持初心','怀才不遇','勤奋学习']){
+      expect(lib.forTopic(topic).length,3);
+    }
+  });
   test('rejects short text, unknown citations and invented direct quotes',(){
     Map fixture()=>jsonDecode(raw) as Map;
     final short=fixture();short['essays'][0]['body']='短文';
