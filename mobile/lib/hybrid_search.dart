@@ -18,7 +18,7 @@ class HybridSearch {
   // Heuristic query routing, not a measured relevance probability.
   static double keywordWeight(String input)=>input.trim().runes.length>=12?0.35:1.0;
   // RRF merges ranks, not incomparable raw lexical and vector scores.
-  static List<Map<String,Object?>> fuse(List<Map<String,Object?>> vectors,List<Map<String,Object?>> keywords,{int limit=30,double lexicalWeight=1.0}){
+  static List<Map<String,Object?>> fuse(List<Map<String,Object?>> vectors,List<Map<String,Object?>> keywords,{int limit=50,double lexicalWeight=1.0}){
     if(limit<1||limit>50)throw const FormatException('融合结果数量无效');
     if(!lexicalWeight.isFinite||lexicalWeight<=0||lexicalWeight>1)throw const FormatException('关键词权重无效');
     final rows=<String,Map<String,Object?>>{},scores=<String,double>{};
@@ -45,12 +45,21 @@ class HybridSearch {
     });
     return [for(final id in ids.take(limit)) {...rows[id]!,'retrieval':origins[id]!.join(' + '),'fusion_score':scores[id]}];
   }
-  static List<String> lexicalQueries(String input){
+  static List<String> lexicalQueries(String input,{List<String> expanded=const []}){
     final q=input.trim();
     if(q.isEmpty||q.runes.length>200)throw const FormatException('查询长度无效');
-    // Only explicit phrases and complete input; no invented keywords.
-    final parts=q.split(RegExp(r'[\s，。；、！？,.!?;：:]+')).map((s)=>s.trim()).where((s)=>s.runes.length>=2&&s.runes.length<=16);
-    return <String>{q,...parts}.take(4).toList();
+    // Keep the user's original wording, useful literal fragments and a few
+    // model-suggested phrases. Suggestions are bounded and never replace text.
+    final queries=<String>{q};
+    for(final part in q.split(RegExp(r'[\\s，。；、！？,.!?;：:]+')).map((s)=>s.trim())){
+      if(part.runes.length>=2&&part.runes.length<=16)queries.add(part);
+    }
+    for(final phrase in expanded){
+      final value=phrase.trim();
+      if(value.runes.length>=2&&value.runes.length<=16)queries.add(value);
+      if(queries.length>=8)break;
+    }
+    return queries.take(8).toList();
   }
   static Future<HybridResult> search(Int8List vector,String input,{void Function(String)? onPhase})async{
     final watch=Stopwatch()..start();
@@ -72,10 +81,12 @@ class HybridSearch {
       final db=await UpstreamCorpus.open();
       if(db==null)throw StateError('原始诗库不可用');
       try{
-        for(final q in lexicalQueries(input)){
-          for(final row in await UpstreamCorpus.browse(db,query:q,limit:25)){
+        for(final q in lexicalQueries(input,expanded:expandedKeywords)){
+          for(final row in await UpstreamCorpus.browse(db,query:q,limit:20)){
             if(seen.add(row['id'] as String))keywords.add({...row,'verification':'本地原始诗库 · 关键词匹配'});
+            if(keywords.length>=160)break;
           }
+          if(keywords.length>=160)break;
         }
       }finally{await db.close();}
     }catch(e){
@@ -88,7 +99,7 @@ class HybridSearch {
     final keywordMs=watch.elapsedMilliseconds;
     watch.reset();
     onPhase?.call('融合排序');
-    final fused=fuse(ranked,keywords,lexicalWeight:keywordWeight(input));
+    final fused=fuse(ranked,keywords,limit:50,lexicalWeight:keywordWeight(input));
     return HybridResult(fused,ranked.length,keywords.length,vectorRows:ranked,keywordRows:keywords,keywordWarning:warning,vectorMs:vectorMs,keywordMs:keywordMs,fusionMs:watch.elapsedMilliseconds,rankCacheHit:rankCacheHit);
   }
 }
