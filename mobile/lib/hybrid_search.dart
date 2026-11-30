@@ -51,7 +51,7 @@ class HybridSearch {
     // Keep the user's original wording, useful literal fragments and a few
     // model-suggested phrases. Suggestions are bounded and never replace text.
     final queries=<String>{q};
-    for(final part in q.split(RegExp(r'[\\s，。；、！？,.!?;：:]+')).map((s)=>s.trim())){
+    for(final part in q.split(RegExp(r'[\s，。；、！？,.!?;：:]+')).map((s)=>s.trim())){
       if(part.runes.length>=2&&part.runes.length<=16)queries.add(part);
     }
     for(final phrase in expanded){
@@ -61,7 +61,7 @@ class HybridSearch {
     }
     return queries.take(8).toList();
   }
-  static Future<HybridResult> search(Int8List vector,String input,{void Function(String)? onPhase})async{
+  static Future<HybridResult> search(Int8List vector,String input,{List<String> expandedKeywords=const [],void Function(String)? onPhase})async{
     final watch=Stopwatch()..start();
     var rankCacheHit=false;
     final vectors=await LocalVectors.search(vector,limit:100,onPhase:(p){if(p=='本地向量排名缓存命中')rankCacheHit=true;onPhase?.call(p);});
