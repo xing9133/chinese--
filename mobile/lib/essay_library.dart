@@ -44,7 +44,9 @@ class EssayLibrary {
       essays.addAll(obj['essays'] as List);
     }
     base['essays']=essays;
-    return parse(jsonEncode(base),SceneCatalog(classics,sceneGroups));
+    final sceneRaw=await rootBundle.loadString('assets/scenes_expansion.json');
+    final catalog=applyScenePack(SceneCatalog.baseline(),sceneRaw).catalog;
+    return parse(jsonEncode(base),catalog);
   }
   static EssayLibrary parse(String raw,SceneCatalog catalog){
     if(utf8.encode(raw).length>10*1024*1024)throw const FormatException('作文包过大');
