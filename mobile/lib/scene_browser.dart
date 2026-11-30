@@ -68,10 +68,11 @@ class SceneDetail extends StatelessWidget{
         SelectableText(classics[id]!.quote,textAlign:TextAlign.center,style:const TextStyle(fontSize:23,height:1.8)),
         const SizedBox(height:12),
         Text('${classics[id]!.dynasty} · ${classics[id]!.author}《${classics[id]!.title}》',textAlign:TextAlign.center),
-        Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+        if(classics[id]!.sourceWork!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text('出处：${classics[id]!.sourceWork} · ${classics[id]!.sourceLocation}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),
+         Wrap(alignment:WrapAlignment.center,spacing:8,children:[
           TextButton.icon(onPressed:(){
             final p=classics[id]!;
-            Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ExcerptPage(store:store,id:id,title:p.title,author:p.author,dynasty:p.dynasty,quote:p.quote)));
+            Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ExcerptPage(store:store,id:id,title:p.title,author:p.author,dynasty:p.dynasty,quote:p.quote,sourceWork:p.sourceWork,sourceEdition:p.sourceEdition,sourceLocation:p.sourceLocation,sourceUrl:p.sourceUrl,license:p.license,verification:p.verification)));
           },icon:const Icon(Icons.favorite_border),label:const Text('详情 · 收藏 · 赏析')),
           TextButton.icon(onPressed:()async{
             final p=classics[id]!;
