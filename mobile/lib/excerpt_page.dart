@@ -8,9 +8,11 @@ import 'recitation.dart';
 import 'store.dart';
 
 class ExcerptPage extends StatefulWidget {
-  const ExcerptPage({super.key,required this.store,required this.id,required this.title,required this.author,required this.dynasty,required this.quote});
+  const ExcerptPage({super.key,required this.store,required this.id,required this.title,required this.author,required this.dynasty,required this.quote,
+    this.sourceWork,this.sourceEdition,this.sourceLocation,this.sourceUrl,this.license,this.verification});
   final PoetryStore store;
   final String id,title,author,dynasty,quote;
+  final String? sourceWork,sourceEdition,sourceLocation,sourceUrl,license,verification;
   @override State<ExcerptPage> createState()=>_ExcerptPageState();
 }
 class _ExcerptPageState extends State<ExcerptPage>{
@@ -40,7 +42,8 @@ class _ExcerptPageState extends State<ExcerptPage>{
     return Scaffold(appBar:AppBar(title:Text(widget.id.startsWith('preset_')?'自动精选摘句':'经典摘句'),actions:[
       IconButton(onPressed:busy?null:toggle,icon:Icon(saved?Icons.favorite:Icons.favorite_border),tooltip:'收藏名句'),
       IconButton(onPressed:()async{
-        await Clipboard.setData(ClipboardData(text:'${widget.quote}\n——${widget.author}《${widget.title}》'));
+        final source=widget.sourceWork==null?'':'\n出处：${widget.sourceWork} · ${widget.sourceEdition} · ${widget.sourceLocation}';
+        await Clipboard.setData(ClipboardData(text:'${widget.quote}\n——${widget.author}《${widget.title}》'+source));
         if(mounted)show('已复制摘句及出处');
       },icon:const Icon(Icons.copy)),
     ]),body:ListView(padding:const EdgeInsets.all(24),children:[
@@ -49,7 +52,20 @@ class _ExcerptPageState extends State<ExcerptPage>{
       const SizedBox(height:20),
       SelectableText(widget.quote,textAlign:TextAlign.center,style:const TextStyle(fontSize:24,height:1.8)),
       const SizedBox(height:12),
-      Text(widget.id.startsWith('preset_')?'本摘句来自真实诗库的自动筛选，主题相关性未经人工审核；赏析仅针对当前摘句。':'本页为基础精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),
+      Text(widget.verification=='two-source-checked'
+        ?'本摘句已按标注底本与独立来源核对；主题关联属于现代阅读视角，不代表作者原始创作意图。'
+        :widget.id.startsWith('preset_')
+          ?'本摘句来自真实诗库的自动筛选，主题相关性未经人工审核；赏析仅针对当前摘句。'
+          :'本页为基础精选摘句，不是完整原文；赏析仅针对当前摘句。编辑选句尚待权威底本复核。'),
+      if(widget.sourceWork!=null)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('文本来源与核验',style:TextStyle(fontWeight:FontWeight.bold)),
+        const SizedBox(height:6),
+        Text('底本：${widget.sourceWork}'),
+        if(widget.sourceEdition!=null)Text('版本：${widget.sourceEdition}'),
+        if(widget.sourceLocation!=null)Text('位置：${widget.sourceLocation}'),
+        Text('许可：${widget.license??'未注明'} · 核验：${widget.verification??'未注明'}'),
+        if(widget.sourceUrl!=null)SelectableText(widget.sourceUrl!),
+      ]))),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:poem))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(store:widget.store,poem:poem))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
       RecitationPanel(text:widget.quote),
