@@ -3,7 +3,7 @@ import 'package:poetry_atlas/semantic_rerank.dart';
 
 void main(){
   final rows=List<Map<String,Object?>>.generate(25,(i)=>{'id':'id$i','title':'题名$i','author':'作者','dynasty':'唐','content':'真实原文$i'});
-  test('rerank is a complete permutation of first twenty and preserves original rows',(){
+  test('rerank is a complete permutation of first twenty-four and preserves original rows',(){
     final order=List<int>.generate(24,(i)=>23-i);
     final result=SemanticRerank.validate({'order':order,'content':'fake'},rows);
     expect(result.length,25);
