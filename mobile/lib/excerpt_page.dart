@@ -31,14 +31,18 @@ class _ExcerptPageState extends State<ExcerptPage>{
     setState(()=>busy=true);
     try{
       if(saved){await widget.store.removeExcerpt(widget.id);}
-      else{await widget.store.saveExcerpt(widget.id,widget.title,widget.author,widget.dynasty,widget.quote);}
+      else{await widget.store.saveExcerpt(widget.id,widget.title,widget.author,widget.dynasty,widget.quote,
+        sourceWork:widget.sourceWork,sourceEdition:widget.sourceEdition,sourceLocation:widget.sourceLocation,
+        sourceUrl:widget.sourceUrl,license:widget.license,verification:widget.verification);}
       if(mounted)setState(()=>saved=!saved);
     }catch(_){if(mounted)show('收藏失败');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context){
     final poem=<String,Object?>{'title':widget.title,'author':widget.author,'dynasty':widget.dynasty,'content':widget.quote,'scope':'excerpt'};
-    final key='excerpt:v1:'+jsonEncode([widget.dynasty,widget.author,widget.title,widget.quote]);
+    final key='excerpt:v2:'+jsonEncode([widget.dynasty,widget.author,widget.title,widget.quote,widget.sourceWork,widget.sourceEdition,widget.sourceLocation]);
+    final licenseLabel=widget.license??'未注明';
+    final verificationLabel=widget.verification??'未注明';
     return Scaffold(appBar:AppBar(title:Text(widget.id.startsWith('preset_')?'自动精选摘句':'经典摘句'),actions:[
       IconButton(onPressed:busy?null:toggle,icon:Icon(saved?Icons.favorite:Icons.favorite_border),tooltip:'收藏名句'),
       IconButton(onPressed:()async{
@@ -63,7 +67,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
         Text('底本：${widget.sourceWork}'),
         if(widget.sourceEdition!=null)Text('版本：${widget.sourceEdition}'),
         if(widget.sourceLocation!=null)Text('位置：${widget.sourceLocation}'),
-        Text('许可：${widget.license??"未注明"} · 核验：${widget.verification??'未注明'}'),
+        Text('许可：$licenseLabel · 核验：$verificationLabel'),
         if(widget.sourceUrl!=null)SelectableText(widget.sourceUrl!),
       ]))),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:poem))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
@@ -90,7 +94,9 @@ class _ExcerptFavoritesState extends State<ExcerptFavorites>{
       return ListView.builder(itemCount:values.length,itemBuilder:(context,i){
         final r=values[i];
         return Card(child:ListTile(title:Text(r['quote'] as String),subtitle:Text('${r['author']}《${r['title']}》'),onTap:()async{
-          await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ExcerptPage(store:widget.store,id:r['id'] as String,title:r['title'] as String,author:r['author'] as String,dynasty:r['dynasty'] as String,quote:r['quote'] as String)));
+          await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ExcerptPage(store:widget.store,id:r['id'] as String,title:r['title'] as String,author:r['author'] as String,dynasty:r['dynasty'] as String,quote:r['quote'] as String,
+            sourceWork:r['source_work'] as String?,sourceEdition:r['source_edition'] as String?,sourceLocation:r['source_location'] as String?,
+            sourceUrl:r['source_url'] as String?,license:r['license'] as String?,verification:r['verification'] as String?)));
           if(mounted)setState(()=>rows=widget.store.excerpts());
         }));
       });
