@@ -12,7 +12,7 @@ void main() {
   test('parses an intent without changing the user-selected mode', () {
     final intent = SeekIntent.parse(valid(), mode: 'resonance');
     expect(intent.mode, 'resonance');
-    expect(intent.modeLabel, isNotNull);
+    expect(SeekIntent.modeLabel(intent.mode), '心境共鸣');
     expect(intent.keywords.length, 4);
     expect(intent.semanticQuery, contains('迷茫'));
     expect(intent.toJson()['mode_label'], '心境共鸣');
