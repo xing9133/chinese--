@@ -6,13 +6,19 @@ import 'package:poetry_atlas/scene_pack.dart';
 
 void main(){
   final catalog=applyScenePack(SceneCatalog.baseline(),File('assets/scenes_expansion.json').readAsStringSync()).catalog;
-  final raw=File('assets/essays_pilot.json').readAsStringSync();
+  final sources=['assets/essays_pilot.json','assets/essays_rc16_2a.json','assets/essays_rc16_2b.json']
+    .map((path)=>jsonDecode(File(path).readAsStringSync()) as Map).toList();
+  final combined=Map<String,dynamic>.from(sources.first);
+  combined['essays']=sources.expand((s)=>s['essays'] as List).toList();
+  final raw=jsonEncode(combined);
   test('pilot contains full original essays, theme-linked exact quotes and complete learning notes',(){
     final lib=EssayLibrary.parse(raw,catalog);
     expect(lib.topics.length,10);
-    expect(lib.essays.length,3);
+    expect(lib.essays.length,12);
     expect(lib.forTopic('遭遇挫折').map((e)=>e.genre).toSet(),EssayLibrary.genres.toSet());
-    expect(lib.forTopic('坚持初心'),isEmpty);
+    expect(lib.forTopic('坚持初心').length,3);
+    expect(lib.forTopic('怀才不遇').length,3);
+    expect(lib.forTopic('勤奋学习').length,3);
     expect(lib.essays.first.materials.single.kind,'古史传说');
     expect(lib.essays.last.materials.single.kind,'历史事例');
     for(final e in lib.essays){

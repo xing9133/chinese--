@@ -26,9 +26,26 @@ class EssayLibrary {
   final List<String> topics;
   final List<StudyEssay> essays;
   static const asset='assets/essays_pilot.json';
+  static const additionalAssets=['assets/essays_rc16_2a.json','assets/essays_rc16_2b.json'];
   static const genres=['议论性散文','叙事抒情散文','文化哲思散文'];
   List<StudyEssay> forTopic(String topic)=>essays.where((e)=>e.topic==topic).toList();
-  static Future<EssayLibrary> load()async=>parse(await rootBundle.loadString(asset),SceneCatalog(classics,sceneGroups));
+  static Future<EssayLibrary> load()async{
+    final raws=await Future.wait([asset,...additionalAssets].map(rootBundle.loadString));
+    final decoded=raws.map((raw)=>jsonDecode(raw)).toList();
+    if(decoded.isEmpty||decoded.any((v)=>v is! Map))throw const FormatException('作文内容包无效');
+    final base=Map<String,dynamic>.from(decoded.first as Map);
+    final essays=<dynamic>[];
+    for(final value in decoded){
+      final obj=Map<String,dynamic>.from(value as Map);
+      if(obj['format']!='poetryatlas-essays'||obj['version']!=1||obj['status']!='ai_drafted_pending_teacher_review'||
+        obj['essays'] is! List||jsonEncode(obj['pilot_topics'])!=jsonEncode(base['pilot_topics'])) {
+        throw const FormatException('作文内容包版本或主题不一致');
+      }
+      essays.addAll(obj['essays'] as List);
+    }
+    base['essays']=essays;
+    return parse(jsonEncode(base),SceneCatalog(classics,sceneGroups));
+  }
   static EssayLibrary parse(String raw,SceneCatalog catalog){
     if(utf8.encode(raw).length>10*1024*1024)throw const FormatException('作文包过大');
     final obj=jsonDecode(raw);
