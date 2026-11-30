@@ -51,12 +51,15 @@ class HybridSearch {
     // Keep the user's original wording, useful literal fragments and a few
     // model-suggested phrases. Suggestions are bounded and never replace text.
     final queries=<String>{q};
-    for(final part in q.split(RegExp(r'[\s，。；、！？,.!?;：:]+')).map((s)=>s.trim())){
-      if(part.runes.length>=2&&part.runes.length<=16)queries.add(part);
-    }
+    // Intent-derived phrases are considered before raw fragments so they are
+    // not crowded out by punctuation-heavy user descriptions.
     for(final phrase in expanded){
       final value=phrase.trim();
       if(value.runes.length>=2&&value.runes.length<=16)queries.add(value);
+      if(queries.length>=5)break;
+    }
+    for(final part in q.split(RegExp(r'[\\s，。；、！？,.!?;：:]+')).map((s)=>s.trim())){
+      if(part.runes.length>=2&&part.runes.length<=16)queries.add(part);
       if(queries.length>=8)break;
     }
     return queries.take(8).toList();
