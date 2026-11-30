@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'poetryatlas/**'
+      - 'eval/seek-intent/**'
       - '.github/workflows/poetryatlas-tests.yml'
   pull_request:
     paths:
@@ -21,3 +22,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest discover -s poetryatlas -p 'test_*.py' -v
+      - run: python eval/seek-intent/validate.py
