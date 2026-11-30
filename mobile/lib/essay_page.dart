@@ -67,6 +67,13 @@ class EssayReader extends StatelessWidget {
         },child:const Text('阅读原作')),
       ]),
     ]))),
+    if(essay.materials.isNotEmpty)...[
+      Text('典故与事例出处',style:Theme.of(context).textTheme.titleLarge),
+      for(final m in essay.materials)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(m.name+' · '+m.kind,style:const TextStyle(fontWeight:FontWeight.bold)),
+        Text(m.source),Text(m.note),SelectableText(m.url),
+      ]))),
+    ],
     Text('结构拆解',style:Theme.of(context).textTheme.titleLarge),
     for(var i=0;i<essay.structure.length;i++)Text('${i+1}. ${essay.structure[i]}'),
     const SizedBox(height:12),

@@ -13,6 +13,8 @@ void main(){
     expect(lib.essays.length,3);
     expect(lib.forTopic('遭遇挫折').map((e)=>e.genre).toSet(),EssayLibrary.genres.toSet());
     expect(lib.forTopic('坚持初心'),isEmpty);
+    expect(lib.essays.first.materials.single.kind,'古史传说');
+    expect(lib.essays.last.materials.single.kind,'历史事例');
     for(final e in lib.essays){
       expect(e.hanCount,greaterThan(1000));
       expect(e.refs.length,greaterThanOrEqualTo(2));
@@ -27,6 +29,8 @@ void main(){
     expect(()=>EssayLibrary.parse(jsonEncode(short),catalog),throwsFormatException);
     final bad=fixture();bad['essays'][0]['refs'][0]['id']='missing';
     expect(()=>EssayLibrary.parse(jsonEncode(bad),catalog),throwsFormatException);
+    final invalid=fixture();invalid['essays'][0]['material_sources'][0]['url']='http://example.com';
+    expect(()=>EssayLibrary.parse(jsonEncode(invalid),catalog),throwsFormatException);
     final fabricated=fixture();fabricated['essays'][0]['body']+='“伪造诗句”';
     expect(()=>EssayLibrary.parse(jsonEncode(fabricated),catalog),throwsFormatException);
   });

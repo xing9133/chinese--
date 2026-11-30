@@ -9,10 +9,15 @@ class EssayReference {
   final String id,use,caution;
   final ClassicExcerpt source;
 }
+class EssayMaterial {
+  const EssayMaterial(this.name,this.kind,this.source,this.url,this.note);
+  final String name,kind,source,url,note;
+}
 class StudyEssay {
-  const StudyEssay({required this.id,required this.topic,required this.genre,required this.title,required this.thesis,required this.body,required this.refs,required this.structure,required this.transfer,required this.exercise});
+  const StudyEssay({required this.id,required this.topic,required this.genre,required this.title,required this.thesis,required this.body,required this.refs,required this.structure,required this.transfer,required this.exercise,required this.materials});
   final String id,topic,genre,title,thesis,body,exercise;
   final List<EssayReference> refs;
+  final List<EssayMaterial> materials;
   final List<String> structure,transfer;
   int get hanCount=>RegExp(r'[一-鿿]').allMatches(body).length;
 }
@@ -63,8 +68,18 @@ class EssayLibrary {
       for(final m in RegExp('“([^”]+)”').allMatches(body)){
         if(!citations.any((r)=>r.source.quote==m.group(1)))throw const FormatException('正文有未登记的直接引文');
       }
+      final materials=<EssayMaterial>[];
+      final rawMaterials=r['material_sources']??[];
+      if(rawMaterials is! List||rawMaterials.length>10)throw const FormatException('典故来源数量无效');
+      for(final item in rawMaterials){
+        if(item is! Map)throw const FormatException('典故来源无效');
+        final url=field(item['url'],500),uri=Uri.tryParse(url);
+        final kind=field(item['kind'],30);
+        if(uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty||!['古史传说','历史事例','当代事例'].contains(kind))throw const FormatException('典故来源类型或链接无效');
+        materials.add(EssayMaterial(field(item['name'],100),kind,field(item['source'],400),url,field(item['note'],500)));
+      }
       essays.add(StudyEssay(id:id,topic:topic,genre:genre,title:field(r['title'],100),thesis:field(r['thesis'],500),body:body,
-        refs:List.unmodifiable(citations),structure:strings(r['structure'],500),transfer:strings(r['transfer'],100),exercise:field(r['exercise'],500)));
+        refs:List.unmodifiable(citations),structure:strings(r['structure'],500),transfer:strings(r['transfer'],100),exercise:field(r['exercise'],500),materials:List.unmodifiable(materials)));
     }
     return EssayLibrary(List.unmodifiable(topics),List.unmodifiable(essays));
   }
