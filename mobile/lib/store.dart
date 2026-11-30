@@ -12,12 +12,18 @@ class PoetryStore {
 
   static Future<PoetryStore> open() async {
     final db = await openDatabase(p.join(await getDatabasesPath(), 'poetryatlas.db'),
-      version: 4,
+      version: 5,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys=ON'),
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 4) await createJournalTable(db);
         if (oldVersion < 3) await createNotesTable(db);
         if (oldVersion < 2) await db.execute('CREATE TABLE daily_poem(day TEXT PRIMARY KEY, id TEXT NOT NULL REFERENCES source(id))');
+        if (oldVersion < 5) {
+          final columns=(await db.rawQuery('PRAGMA table_info(excerpt_favorites)')).map((r)=>r['name'] as String).toSet();
+          for(final column in ['source_work','source_edition','source_location','source_url','license','verification']){
+            if(!columns.contains(column))await db.execute('ALTER TABLE excerpt_favorites ADD COLUMN $column TEXT');
+          }
+        }
       },
       onCreate: (db, version) async {
         await db.execute('CREATE TABLE source(id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, dynasty TEXT NOT NULL, content TEXT NOT NULL)');
@@ -82,7 +88,7 @@ class PoetryStore {
   static Future<void> createNotesTable(Database db) async {
     await db.execute('CREATE TABLE IF NOT EXISTS ai_notes(seq INTEGER PRIMARY KEY, cache_key TEXT NOT NULL, payload TEXT NOT NULL, model TEXT NOT NULL, usage TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
     await db.execute('CREATE INDEX IF NOT EXISTS ai_notes_key ON ai_notes(cache_key,seq DESC)');
-    await db.execute('CREATE TABLE IF NOT EXISTS excerpt_favorites(id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, dynasty TEXT NOT NULL, quote TEXT NOT NULL, saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+    await db.execute('CREATE TABLE IF NOT EXISTS excerpt_favorites(id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, dynasty TEXT NOT NULL, quote TEXT NOT NULL, source_work TEXT, source_edition TEXT, source_location TEXT, source_url TEXT, license TEXT, verification TEXT, saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
   }
   Future<Map<String,Object?>?> notes(String key) async {
     final rows=await db.query('ai_notes',where:'cache_key=?',whereArgs:[key],orderBy:'seq DESC',limit:1);
@@ -91,8 +97,14 @@ class PoetryStore {
   Future<void> saveNotes(String key,Map<String,dynamic> payload,String model,Map<String,int> usage) async {
     await db.insert('ai_notes',{'cache_key':key,'payload':jsonEncode(payload),'model':model,'usage':jsonEncode(usage)});
   }
-  Future<void> saveExcerpt(String id,String title,String author,String dynasty,String quote) async {
-    await db.insert('excerpt_favorites',{'id':id,'title':title,'author':author,'dynasty':dynasty,'quote':quote},conflictAlgorithm:ConflictAlgorithm.ignore);
+  Future<void> saveExcerpt(String id,String title,String author,String dynasty,String quote,{
+    String? sourceWork,String? sourceEdition,String? sourceLocation,String? sourceUrl,String? license,String? verification,
+  }) async {
+    await db.insert('excerpt_favorites',{
+      'id':id,'title':title,'author':author,'dynasty':dynasty,'quote':quote,
+      'source_work':sourceWork,'source_edition':sourceEdition,'source_location':sourceLocation,
+      'source_url':sourceUrl,'license':license,'verification':verification,
+    },conflictAlgorithm:ConflictAlgorithm.replace);
   }
   Future<void> removeExcerpt(String id) async {
     await db.delete('excerpt_favorites',where:'id=?',whereArgs:[id]);
