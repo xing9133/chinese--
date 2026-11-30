@@ -90,13 +90,10 @@ ScenePack applyScenePack(SceneCatalog base,String raw){
     final verification=optionalText('verification',40);
     if(sourceUrl!=null&&!sourceUrl.startsWith('https://'))throw const FormatException('出处链接必须使用HTTPS');
     if(dynasty=='明'||dynasty=='清'){
+      if(packVersion!=2)throw const FormatException('新增明清精选记录必须使用Scene Pack v2');
       if(sourceWork==null||sourceEdition==null||sourceLocation==null||license!='PD'||verification!='two-source-checked'){
         throw const FormatException('明清精选记录必须提供底本、版本、卷页、PD许可和双来源核验信息');
       }
-    }
-    if(packVersion==1&&(sourceWork!=null||sourceEdition!=null||sourceLocation!=null||sourceUrl!=null||license!=null||verification!=null)){
-      // v1 remains accepted for legacy packs; metadata fields are allowed for
-      // forward-compatible migration, while new curated packs should use v2.
     }
     final p=ClassicExcerpt(dynasty,author,title,quote,sourceWork:sourceWork,sourceEdition:sourceEdition,
       sourceLocation:sourceLocation,sourceUrl:sourceUrl,license:license,verification:verification);
