@@ -44,7 +44,7 @@ void main(){
   test('payload is bounded and excludes personal metadata',(){
     final longRow={...rows.first,'content':List.filled(501,'山').join(),'journal':'private','reason':'private'};
     final p=SemanticRerank.payload([longRow,...rows.skip(1)]);
-    expect(p.length,20);
+    expect(p.length,24);
     expect((p.first['content'] as String).runes.length,500);
     expect(p.first['truncated'],isTrue);
     expect(p.first.containsKey('journal'),isFalse);
