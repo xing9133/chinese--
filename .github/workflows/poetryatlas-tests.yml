@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'poetryatlas/**'
+      - 'eval/seek-intent/**'
       - '.github/workflows/poetryatlas-tests.yml'
   workflow_dispatch:
 permissions:
