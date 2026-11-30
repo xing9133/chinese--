@@ -233,7 +233,7 @@ class _FreeSeekState extends State<FreeSeek>{
       if(!mounted)return;
       if(config==null){setState(()=>status='请先配置DeepSeek或兼容文本模型接口；原排序保留。');return;}
       final n=original.length<SemanticRerank.maxCandidates?original.length:SemanticRerank.maxCandidates;
-      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认AI精准重排'),content:Text('将本次描述与前 $n 首已核验诗词（每首最多600字）发送至 ${config.endpoint.host}，使用模型 ${config.model}。可能产生一次API费用，计入每日AI限额。不发送日记、收藏历史或其他个人资料。其余候选保持原顺序。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认重排'))]));
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('确认AI精准重排'),content:Text('将本次描述与前 $n 首已核验诗词（每首最多500字）发送至 ${config.endpoint.host}，使用模型 ${config.model}。可能产生一次API费用，计入每日AI限额。不发送日记、收藏历史或其他个人资料。其余候选保持原顺序。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认重排'))]));
       if(yes!=true||!mounted)return;
       final result=await SemanticRerank.rank(widget.store,config,input,original);
       if(mounted)setState((){rows=result;reranked=true;status='AI已重排前 $n 首核验作品；其余候选保留原序。AI相关性判断未经人工审核。';});
