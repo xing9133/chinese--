@@ -18,7 +18,7 @@ class HybridSearch {
   // Heuristic query routing, not a measured relevance probability.
   static double keywordWeight(String input)=>input.trim().runes.length>=12?0.35:1.0;
   // RRF merges ranks, not incomparable raw lexical and vector scores.
-  static List<Map<String,Object?>> fuse(List<Map<String,Object?>> vectors,List<Map<String,Object?>> keywords,{int limit=50,double lexicalWeight=1.0}){
+  static List<Map<String,Object?>> fuse(List<Map<String,Object?>> vectors,List<Map<String,Object?>> keywords,{int limit=30,double lexicalWeight=1.0}){
     if(limit<1||limit>50)throw const FormatException('融合结果数量无效');
     if(!lexicalWeight.isFinite||lexicalWeight<=0||lexicalWeight>1)throw const FormatException('关键词权重无效');
     final rows=<String,Map<String,Object?>>{},scores=<String,double>{};
