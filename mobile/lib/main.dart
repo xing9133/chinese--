@@ -23,6 +23,7 @@ import 'vision_page.dart';
 import 'backup_page.dart';
 import 'profile_page.dart';
 import 'release_update.dart';
+import 'essay_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -212,6 +213,8 @@ class Today extends StatelessWidget {
     FilledButton.icon(onPressed:()=>openSearch(context),icon:const Icon(Icons.auto_awesome),label:const Text('自由寻诗 · AI')),
     const SizedBox(height:20),
     OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>VisionPage(store:store,openPoem:(row)=>openPoem(context,row)))),icon:const Icon(Icons.photo_camera_outlined),label:const Text('以图寻诗')),
+    const SizedBox(height:20),
+    Card(child:ListTile(leading:const Icon(Icons.school_outlined),title:const Text('诗文入作文'),subtitle:const Text('高中写作 · 原创范文、诗词引用、结构拆解、素材迁移'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EssayPage(store:store))))),
     const SizedBox(height:20),
     Card(child:ListTile(leading:const Icon(Icons.library_books),title:const Text('经典选本'),subtitle:const Text('唐诗三百首 · 水墨唐诗 · 离线阅读'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AnthologyPage(store:store,openPoem:(row)=>openPoem(context,row)))))),
     const SizedBox(height:20),

@@ -6,6 +6,7 @@ import 'excerpt_page.dart';
 import 'auto_builder.dart';
 import 'auto_builder_page.dart';
 import 'bundled_preset.dart';
+import 'essay_page.dart';
 
 class SceneBrowser extends StatefulWidget {
   const SceneBrowser({super.key,required this.store,required this.openPoem,required this.openSearch,this.initialGroup});
@@ -61,6 +62,7 @@ class SceneDetail extends StatelessWidget{
   @override
   Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(scene.name)),body:ListView(padding:const EdgeInsets.all(20),children:[
     Text('${scene.ids.length+BundledPreset.topicCount(scene.name)}条摘句关联 · 基础 ${scene.ids.length} + 自动 ${BundledPreset.topicCount(scene.name)}',style:const TextStyle(fontSize:15)),
+    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EssayPage(store:store,initialTopic:scene.name))),icon:const Icon(Icons.school_outlined),label:const Text('诗文入作文 · 查看本主题学习范文')),
     const Text('基础精选'),
     const Text('主题关联为现代阅读视角，不代表诗人的原始创作意图。'),
     for(final id in scene.ids)
