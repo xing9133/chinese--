@@ -27,6 +27,15 @@ void main(){
     expect(HybridSearch.fuse(v,[v[4]],lexicalWeight:weight).first['id'],'v4');
     expect(HybridSearch.fuse([poem('z')],[poem('a')]).first['id'],'z');
   });
+  test('intent-derived phrases are included before raw fragments and remain bounded',(){
+    final queries=HybridSearch.lexicalQueries(
+      '对未来很迷茫，对生活失去信心，对未来充满悲观',
+      expanded:['前途未卜','人生失意','彷徨无依','愁苦悲凉'],
+    );
+    expect(queries.first,'对未来很迷茫，对生活失去信心，对未来充满悲观');
+    expect(queries.take(5).toList(),containsAll(['前途未卜','人生失意','彷徨无依','愁苦悲凉']));
+    expect(queries.length,lessThanOrEqualTo(8));
+  });
   test('pure vector and pure keyword fallback preserve unique results',(){
     expect(HybridSearch.fuse([poem('a'),poem('a'),poem('b')],[]).map((x)=>x['id']),['a','b']);
     expect(HybridSearch.fuse([],[poem('x')]).single['retrieval'],'关键词');
