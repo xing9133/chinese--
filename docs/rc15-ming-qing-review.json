@@ -1,0 +1,153 @@
+{
+  "format": "poetryatlas-ming-qing-review",
+  "version": 1,
+  "status": "review_only_not_installed",
+  "policy": "Two public text references do not by themselves prove independent editions. No scholarly approval or claimed PD digitization rights. Original ancient wording only; punctuation variants may differ. Verify edition, exact complete text, topic suitability and duplicates before packaging.",
+  "records": [
+    {
+      "dynasty": "明",
+      "author": "于谦",
+      "title": "石灰吟",
+      "quote": "要留清白在人间。",
+      "topics": [
+        "保持本心",
+        "坚持初心",
+        "独善其身"
+      ],
+      "sources": [
+        "https://www.shiren.org/shiku/gs/yuqian.htm",
+        "https://www.xxjjjcw.gov.cn/sitesources/xxjjjcw/page_pc/ctwh/wxzpzs/article69742f96579146979799bd7446cd05d6.html"
+      ],
+      "note": "古典诗库题作咏石灰，第三句有异文；仅保留两处一致末句，底本卷页待查。"
+    },
+    {
+      "dynasty": "明",
+      "author": "杨慎",
+      "title": "临江仙·滚滚长江东逝水",
+      "quote": "滚滚长江东逝水，浪花淘尽英雄。",
+      "topics": [
+        "岁月流逝",
+        "世事无常",
+        "看淡名利"
+      ],
+      "sources": [
+        "https://zh.wikisource.org/zh-hans/臨江仙_(楊慎)",
+        "https://www.gjrwls.com/jinghua/20201010/499626303691948032.html"
+      ],
+      "note": "《廿一史弹词》第三段说秦汉开场词；具体底本待查。"
+    },
+    {
+      "dynasty": "明",
+      "author": "唐寅",
+      "title": "桃花庵歌",
+      "quote": "不愿鞠躬车马前",
+      "topics": [
+        "不慕权贵",
+        "淡泊名利",
+        "保持本心"
+      ],
+      "sources": [
+        "https://www.shidianguji.com/book/7541017366725918783/chapter/1lalsn61wwgmb",
+        "https://zh.wikisource.org/zh-hans/桃花庵歌"
+      ],
+      "note": "两版本上下句次序互换，仅保存相同连续片段；不拼接版本。"
+    },
+    {
+      "dynasty": "明",
+      "author": "夏完淳",
+      "title": "别云间",
+      "quote": "谁言天地宽",
+      "topics": [
+        "家国情怀",
+        "壮志未酬",
+        "离别"
+      ],
+      "sources": [
+        "https://zh.wikisource.org/zh-hans/别云间",
+        "https://www.pinshiwen.com/cidian/wendian/20190901237421.html"
+      ],
+      "note": "前句山河/河山存在异文；只保留一致短句，完整语境必须伴随阅读，非通用悲观推荐。"
+    },
+    {
+      "dynasty": "清",
+      "author": "袁枚",
+      "title": "苔",
+      "quote": "苔花如米小，也学牡丹开。",
+      "topics": [
+        "积极进取",
+        "坚定信念",
+        "青春年华"
+      ],
+      "sources": [
+        "https://www.shidianguji.com/book/CADAL02120465/chapter/1lma3qce51lig",
+        "https://zh.wikisource.org/zh-hans/小倉山房詩集/18",
+        "https://www.sou-yun.cn/Query.aspx?id=265535&type=poem1"
+      ],
+      "note": "《小仓山房诗集》卷十八，识典录文题名OCR为笞，正文一致；须确认影印底本题字。"
+    },
+    {
+      "dynasty": "清",
+      "author": "纳兰性德",
+      "title": "木兰花令·拟古决绝词",
+      "quote": "人生若只如初见",
+      "topics": [
+        "初见",
+        "人生遗憾",
+        "回望往事"
+      ],
+      "sources": [
+        "https://zh.wikisource.org/zh-hans/木蘭花令_(納蘭性德)",
+        "https://www.sxftc.edu.cn/ggkb/info/1064/1149.htm"
+      ],
+      "note": "校方页面援引道光十二年结铁网斋刻本《纳兰词》题为拟古决绝词柬友；不能直接断言为作者真实恋爱经历。"
+    },
+    {
+      "dynasty": "清",
+      "author": "龚自珍",
+      "title": "己亥杂诗·其五",
+      "quote": "落红不是无情物，化作春泥更护花。",
+      "topics": [
+        "责任担当",
+        "家国情怀",
+        "人生选择"
+      ],
+      "sources": [
+        "https://zh.wikisource.org/zh-hans/己亥雜詩",
+        "https://www.gushiwen.cn/mingju/juv_56067a7044ba.aspx"
+      ],
+      "note": "两处均为其五；具体刊本待查。"
+    },
+    {
+      "dynasty": "清",
+      "author": "龚自珍",
+      "title": "己亥杂诗（九州生气恃风雷）",
+      "quote": "我劝天公重抖擞",
+      "topics": [
+        "家国情怀",
+        "怀才不遇",
+        "实现抱负"
+      ],
+      "sources": [
+        "https://theory.people.com.cn/n/2014/0717/c386828-25295407.html",
+        "https://www.classicalchineseliterature.org/article.php?article=%E5%B7%B1%E4%BA%A5%E9%9B%9C%E8%A9%A9%EF%BC%88%E5%85%B6%E4%B8%80%E7%99%BE%E4%BA%8C%E5%8D%81%E4%BA%94%EF%BC%89&lang=cs"
+      ],
+      "note": "通行编号存在125/220差异，人才/人材异文；按首句识别，暂不指定编号。"
+    },
+    {
+      "dynasty": "清",
+      "author": "黄景仁",
+      "title": "绮怀十六首·其十五",
+      "quote": "似此星辰非昨夜，为谁风露立中宵",
+      "topics": [
+        "相思",
+        "感伤",
+        "人生遗憾"
+      ],
+      "sources": [
+        "https://zh.wikisource.org/zh-hans/綺懷",
+        "https://haitang.caoayu.top/works/10275"
+      ],
+      "note": "《两当轩集》，数字文本交叉对照；具体版本及卷页待核。"
+    }
+  ]
+}
