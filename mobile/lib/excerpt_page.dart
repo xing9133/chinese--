@@ -63,7 +63,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
         Text('底本：${widget.sourceWork}'),
         if(widget.sourceEdition!=null)Text('版本：${widget.sourceEdition}'),
         if(widget.sourceLocation!=null)Text('位置：${widget.sourceLocation}'),
-        Text('许可：${widget.license??'未注明'} · 核验：${widget.verification??'未注明'}'),
+        Text('许可：${widget.license??"未注明"} · 核验：${widget.verification??'未注明'}'),
         if(widget.sourceUrl!=null)SelectableText(widget.sourceUrl!),
       ]))),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:poem))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
