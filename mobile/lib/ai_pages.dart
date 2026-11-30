@@ -13,6 +13,7 @@ import 'hybrid_search.dart';
 import 'vector_compatibility.dart';
 import 'vector_download_page.dart';
 import 'semantic_rerank.dart';
+import 'seek_intent.dart';
 
 class ProviderSettings extends StatefulWidget{
   const ProviderSettings({super.key,this.vision=false});
@@ -74,6 +75,7 @@ class _FreeSeekState extends State<FreeSeek>{
   String semanticQuery='';
   bool reranked=false;
   String timing='';
+  String seekMode='resonance';
   bool get canRerank=>semanticOriginal.length>=2&&query.text.trim()==semanticQuery;
   @override void initState(){super.initState();query=TextEditingController(text:widget.initialQuery);}
   @override void dispose(){query.dispose();super.dispose();}
@@ -144,39 +146,77 @@ class _FreeSeekState extends State<FreeSeek>{
       final compatibility=await VectorCompatibility.status(config.model);
       if(!mounted)return;
       if(compatibility=='failed'){setState(()=>status='当前模型与预计算向量库的抽样兼容性测试未通过；请在BGE-M3设置重新检测，或改用本地关键词及AI全局寻诗。');return;}
-      final cached=config.cached(input);
       final textConfig=guided?await ProviderConfig.load():null;
       if(!mounted)return;
       if(guided&&textConfig==null){setState(()=>status='请先配置DeepSeek或兼容文本模型；也可直接使用BGE-M3融合寻诗。');return;}
-      final textAvailable=guided&&await AiUsage.remaining(widget.store,'text')>0;
+      final textRemaining=guided?await AiUsage.remaining(widget.store,'text'):0;
       if(!mounted)return;
-      final yes=cached!=null&&!guided?true:await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(guided?'确认一键智能寻诗':'确认BGE-M3寻诗'),content:Text((cached==null?'将本次描述发送至硅基流动生成查询向量，最多一次请求。':'已命中查询缓存，不请求向量接口。')+' 手机扫描 $count 条向量并融合关键词结果。'+(guided?(textAvailable?' 随后将描述及前20首已核验候选（每首最多600字）发送至 '+textConfig!.endpoint.host+'，最多一次文本AI请求，用于排序和原文摘句推荐。':' 文本AI今日额度不足，本次仅返回BGE-M3结果。'):'')+' 不读取日记或收藏。兼容性：$compatibility。网络请求可能计费。'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
+      // Intent analysis and final reranking are separate, bounded text-AI calls.
+      // Require both calls up front so a search is not left half-personalized.
+      final textAvailable=guided&&textRemaining>=2;
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(guided?'确认一键智能寻诗':'确认BGE-M3寻诗'),
+        content:Text('本次描述将发送至硅基流动生成BGE-M3查询向量，最多一次请求（会话缓存命中时可为0次）。手机扫描 $count 条向量候选，并结合原始描述及扩展关键词，融合后最多保留50首。'
+          +(guided?(textAvailable?' 随后将向 '+textConfig!.endpoint.host+' 发送最多两次文本AI请求：先分析情绪和检索意图，再对前24首已核验候选（每首最多500字）进行情境重排及原文摘句推荐。推荐模式：'+SeekIntent.modeLabel(seekMode)+'。': ' 文本AI今日剩余 $textRemaining 次，不足以完成意图理解和重排，本次只进行BGE-M3检索。'):'')
+          +' 不读取日记或收藏。兼容性：$compatibility。网络请求可能计费。'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('检索'))]));
       if(yes!=true||!mounted)return;
+
+      SeekIntent? intent;
+      var intentMs=0;
+      var intentWarning='';
+      if(textAvailable){
+        phase='DeepSeek意图理解';
+        setState(()=>status='DeepSeek正在理解情绪方向和检索意图…');
+        final intentWatch=Stopwatch()..start();
+        try{
+          intent=await SeekIntent.analyze(widget.store,textConfig!,input,mode:seekMode);
+          intentMs=intentWatch.elapsedMilliseconds;
+        }catch(_){
+          intentWarning='DeepSeek意图理解未完成，已退回原始描述检索';
+        }
+      }
+
+      final embeddingQuery=intent?.semanticQuery??input;
+      final cached=config.cached(embeddingQuery);
       phase='云端Embedding';
-      setState(()=>status=cached==null?'生成云端查询向量…':'命中会话向量缓存，无需联网…');
+      setState(()=>status=cached==null?'生成BGE-M3查询向量…':'命中会话向量缓存，无需联网…');
       final watch=Stopwatch()..start();
-      final vector=cached??await config.embed(widget.store,input);
+      final vector=cached??await config.embed(widget.store,embeddingQuery);
       final cloudMs=watch.elapsedMilliseconds;
       phase='本地向量扫描';
-      if(mounted)setState(()=>status='云端向量生成成功，正在本地全库扫描…');
-      final result=await HybridSearch.search(vector,input,onPhase:(p){phase=p;if(mounted)setState(()=>status='云端向量生成成功 · '+p+'…');});
-      if(mounted)setState((){rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;timing='查询向量 '+cloudMs.toString()+' ms · 向量扫描及原文核验 '+result.vectorMs.toString()+' ms · 关键词 '+result.keywordMs.toString()+' ms · 融合 '+result.fusionMs.toString()+' ms'+(result.rankCacheHit?' · 本地排名缓存命中':'');status=result.keywordWarning==null?'BGE-M3与关键词融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${cached!=null?' · 缓存命中（0次API）':''}${HybridSearch.keywordWeight(input)<1?' · 长句语义优先':''}':'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';});
+      if(mounted)setState(()=>status='查询向量生成成功，正在扫描本地全库…');
+      final result=await HybridSearch.search(vector,input,expandedKeywords:intent?.keywords??[],onPhase:(p){phase=p;if(mounted)setState(()=>status='查询向量生成成功 · '+p+'…');});
+      if(mounted)setState((){
+        rows=result.rows;semanticOriginal=List.of(rows);semanticQuery=input;
+        timing='查询向量 '+cloudMs.toString()+' ms · 向量扫描及原文核验 '+result.vectorMs.toString()+' ms · 关键词 '+result.keywordMs.toString()+' ms · 融合 '+result.fusionMs.toString()+' ms'
+          +(intentMs>0?' · DeepSeek意图理解 '+intentMs.toString()+' ms':'')
+          +(result.rankCacheHit?' · 本地排名缓存命中':'');
+        var message=result.keywordWarning==null
+          ?'BGE-M3与关键词多路融合 · 向量候选 ${result.vectorCount} · 关键词候选 ${result.keywordCount} · 展示 ${rows.length} 首${cached!=null?' · 缓存命中（0次Embedding API）':''}'
+          :'关键词检索失败，已保留 ${rows.length} 首原文核验通过的向量结果；${result.keywordWarning}';
+        if(intent!=null)message='已识别情境：${intent.summary} · '+message;
+        if(intentWarning.isNotEmpty)message+='；'+intentWarning;
+        status=message;
+      });
       if(guided&&mounted&&result.rows.length>=2){
         if(!textAvailable){
-          setState(()=>status+='；文本AI额度不足，保留初始结果。');
+          setState(()=>status+='；文本AI额度不足2次，保留BGE-M3结果。');
+        }else if(intent==null){
+          setState(()=>status+='；意图理解未成功，未继续调用重排，保留原始排序。');
         }else{
           final previousStatus=status;
-          setState(()=>status='本地候选已核验，正在进行AI情境排序及摘句推荐…');
+          setState(()=>status='候选已通过本地原文核验，DeepSeek正在按“'+SeekIntent.modeLabel(seekMode)+'”模式进行情境排序…');
           try{
             final aiWatch=Stopwatch()..start();
-            final enhanced=await SemanticRerank.guided(widget.store,textConfig!,input,result.rows);
+            final enhanced=await SemanticRerank.guided(widget.store,textConfig!,input,result.rows,intent:intent);
             if(mounted)setState((){
-              rows=enhanced;reranked=true;timing+=' · AI重排 '+aiWatch.elapsedMilliseconds.toString()+' ms';
+              rows=enhanced;reranked=true;timing+=' · DeepSeek情境重排 '+aiWatch.elapsedMilliseconds.toString()+' ms';
               final annotated=enhanced.where((r)=>r.containsKey('recommended_quote')).length;
-              status='智能寻诗完成 · 已重排前 '+(result.rows.length<20?result.rows.length:20).toString()+' 首 · '+annotated.toString()+' 条原文摘句及AI推荐理由'+(result.keywordWarning==null?'':'；关键词部分失败，使用核验向量候选');
+              status='智能寻诗完成 · '+SeekIntent.modeLabel(seekMode)+' · 已重排前 '+(result.rows.length<SemanticRerank.maxCandidates?result.rows.length:SemanticRerank.maxCandidates).toString()+' 首 · '+annotated.toString()+' 条原文摘句及推荐理由'+(result.keywordWarning==null?'':'；关键词部分失败，使用核验向量候选');
             });
-          }on DailyLimitReached{if(mounted)setState(()=>status=previousStatus+'；文本AI额度不足，原结果保留。');}
-          catch(_){if(mounted)setState(()=>status=previousStatus+'；AI重排或输出核验失败，原结果保留；已提交请求可能计费。');}
+          }on DailyLimitReached{if(mounted)setState(()=>status=previousStatus+'；文本AI额度不足，原始排序保留。');}
+          catch(_){if(mounted)setState(()=>status=previousStatus+'；AI重排或输出核验失败，原始排序保留；已提交请求可能计费。');}
         }
       }
     }on DailyLimitReached{if(mounted)setState(()=>status='已达到每日AI限额');}
@@ -204,6 +244,17 @@ class _FreeSeekState extends State<FreeSeek>{
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('自由寻诗'),actions:[IconButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ProviderSettings())),icon:const Icon(Icons.settings))]),body:ListView(padding:const EdgeInsets.all(16),children:[
     TextField(controller:query,onChanged:(_)=>setState((){}),enabled:!busy&&!voiceActive,minLines:3,maxLines:6,maxLength:2000,decoration:const InputDecoration(hintText:'描述特殊心境、经历或感悟；本地搜索请使用具体关键字。')),
     VoiceInput(enabled:!busy,onListening:(v){if(mounted)setState(()=>voiceActive=v);},onResult:(s){if(mounted)setState(()=>query.text=s.length>2000?s.substring(0,2000):s);}),
+    const Text('推荐取向'),
+    Wrap(spacing:8,runSpacing:4,children:[
+      ChoiceChip(label:const Text('心境共鸣'),selected:seekMode=='resonance',onSelected:busy?null:(v){if(v)setState(()=>seekMode='resonance');}),
+      ChoiceChip(label:const Text('温柔慰藉'),selected:seekMode=='comfort',onSelected:busy?null:(v){if(v)setState(()=>seekMode='comfort');}),
+      ChoiceChip(label:const Text('积极鼓励'),selected:seekMode=='encouragement',onSelected:busy?null:(v){if(v)setState(()=>seekMode='encouragement');}),
+    ]),
+    Text(switch(seekMode){
+      'comfort'=>'先理解当前感受，再寻找温柔、克制的陪伴与安慰。',
+      'encouragement'=>'优先寻找希望、勇气、坚持和重新出发的作品。',
+      _=>'优先寻找真正表达相近情绪的作品，不把悲观自动改写成励志。',
+    },style:Theme.of(context).textTheme.bodySmall),
     Wrap(spacing:8,children:[
       OutlinedButton(onPressed:busy||voiceActive?null:()=>run(false),child:const Text('本地搜索')),
       TextButton(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SemanticSettings())),child:const Text('自定义语义服务')),
@@ -211,7 +262,7 @@ class _FreeSeekState extends State<FreeSeek>{
     ]),
     Card(child:ListTile(title:const Text('云端 BGE-M3 设置'),subtitle:const Text('无需自建服务器；配置独立Embedding API Key'),trailing:const Icon(Icons.chevron_right),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EmbeddingSettings(store:widget.store))))),
     Card(child:ListTile(title:const Text('本地向量库管理'),subtitle:const Text('一次下载约198 MB；需先安装完整诗库'),trailing:const Icon(Icons.download),onTap:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>VectorDownloadPage(store:widget.store))))),
-    FilledButton.icon(onPressed:busy||voiceActive?null:()=>vectorSeek(guided:true),icon:const Icon(Icons.auto_awesome),label:const Text('一键智能寻诗 · BGE-M3 + 文本AI')),
+    FilledButton.icon(onPressed:busy||voiceActive?null:()=>vectorSeek(guided:true),icon:const Icon(Icons.auto_awesome),label:const Text('一键智能寻诗 · DeepSeek情境理解')),
     OutlinedButton.icon(onPressed:busy||voiceActive?null:()=>vectorSeek(),icon:const Icon(Icons.manage_search),label:const Text('BGE-M3融合寻诗（实验性）')),
     ExpansionTile(title:const Text('备用自定义语义服务（实验性）'),subtitle:const Text('用户实测公开诗泉的两种语义路由均不存在；仅在配置其他可用服务后尝试'),children:[OutlinedButton(onPressed:busy||voiceActive?null:semantic,child:const Text('尝试语义寻诗'))]),
     if(canRerank)Wrap(spacing:8,children:[
