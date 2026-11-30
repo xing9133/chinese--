@@ -58,7 +58,7 @@ class HybridSearch {
       if(value.runes.length>=2&&value.runes.length<=16)queries.add(value);
       if(queries.length>=5)break;
     }
-    for(final part in q.split(RegExp(r'[\\s，。；、！？,.!?;：:]+')).map((s)=>s.trim())){
+    for(final part in q.split(RegExp(r'[\s，。；、！？,.!?;：:]+')).map((s)=>s.trim())){
       if(part.runes.length>=2&&part.runes.length<=16)queries.add(part);
       if(queries.length>=8)break;
     }
