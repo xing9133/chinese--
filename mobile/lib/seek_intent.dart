@@ -123,7 +123,7 @@ class SeekIntent {
       if (raw is! String) continue;
       final value = raw.trim();
       if (value.runes.length < 2 || value.runes.length > 16 ||
-          value.contains(RegExp(r'[\\r\\n]')) || !seen.add(value)) {
+          value.contains(RegExp(r'[\r\n]')) || !seen.add(value)) {
         continue;
       }
       keywords.add(value);
