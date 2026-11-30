@@ -32,7 +32,8 @@ String _id(dynamic value){
 ScenePack applyScenePack(SceneCatalog base,String raw){
   if(utf8.encode(raw).length>maxScenePackBytes)throw const FormatException('精选包过大');
   final obj=jsonDecode(raw);
-  if(obj is! Map||obj['format']!='poetryatlas-scene-pack'||obj['version']!=1)throw const FormatException('精选包版本无效');
+  if(obj is! Map||obj['format']!='poetryatlas-scene-pack'||(obj['version']!=1&&obj['version']!=2))throw const FormatException('精选包版本无效');
+  final packVersion=obj['version'] as int;
   final packId=_id(obj['id']);
   final records=obj['records'],links=obj['links']??[];
   if(records is! List||links is! List||records.length>10000||links.length>10000)throw const FormatException('精选包记录无效');
@@ -72,7 +73,33 @@ ScenePack applyScenePack(SceneCatalog base,String raw){
     if(item is! Map)throw const FormatException('记录无效');
     final id=_id(item['id']);
     if(excerpts.containsKey(id))throw const FormatException('名句ID冲突');
-    final p=ClassicExcerpt(_text(item['dynasty'],40),_text(item['author'],100),_text(item['title'],250),_text(item['quote'],500));
+    final dynasty=_text(item['dynasty'],40);
+    final author=_text(item['author'],100);
+    final title=_text(item['title'],250);
+    final quote=_text(item['quote'],500);
+    String? optionalText(String key,int limit){
+      final value=item[key];
+      if(value==null)return null;
+      return _text(value,limit);
+    }
+    final sourceWork=optionalText('source_work',200);
+    final sourceEdition=optionalText('source_edition',200);
+    final sourceLocation=optionalText('source_location',200);
+    final sourceUrl=optionalText('source_url',500);
+    final license=optionalText('license',30);
+    final verification=optionalText('verification',40);
+    if(sourceUrl!=null&&!sourceUrl.startsWith('https://'))throw const FormatException('出处链接必须使用HTTPS');
+    if(dynasty=='明'||dynasty=='清'){
+      if(sourceWork==null||sourceEdition==null||sourceLocation==null||license!='PD'||verification!='two-source-checked'){
+        throw const FormatException('明清精选记录必须提供底本、版本、卷页、PD许可和双来源核验信息');
+      }
+    }
+    if(packVersion==1&&(sourceWork!=null||sourceEdition!=null||sourceLocation!=null||sourceUrl!=null||license!=null||verification!=null)){
+      // v1 remains accepted for legacy packs; metadata fields are allowed for
+      // forward-compatible migration, while new curated packs should use v2.
+    }
+    final p=ClassicExcerpt(dynasty,author,title,quote,sourceWork:sourceWork,sourceEdition:sourceEdition,
+      sourceLocation:sourceLocation,sourceUrl:sourceUrl,license:license,verification:verification);
     if(PoetryStore.normalized(p.quote).runes.length<4||!identities.add(identity(p)))throw const FormatException('摘句过短或重复，请使用已有ID关联');
     excerpts[id]=p;
     attach(id,item['topics']);
