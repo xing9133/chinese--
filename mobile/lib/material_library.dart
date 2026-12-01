@@ -4,6 +4,8 @@ import 'seed_poems.dart';
 
 part 'material_expansion_18_2.dart';
 part 'material_expansion_18_2b.dart';
+part 'material_expansion_18_2c.dart';
+part 'material_synthesis.dart';
 
 class MaterialUse {
   const MaterialUse(this.topic,this.paragraph);
@@ -35,6 +37,7 @@ class MaterialLibrary {
   const MaterialLibrary._(this.cards);
   final List<WritingMaterial> cards;
   static const kinds=['古史传说','寓言典故','古代文献','历史事例','近现代事例','当代事例'];
+  List<MaterialSynthesis> get syntheses=>materialSyntheses;
   List<String> get topics=>cards.expand((c)=>c.topics).toSet().toList()..sort();
   List<WritingMaterial> search({String query='',String kind='',String topic=''})=>cards.where((c)=>
     (kind.isEmpty||c.source.kind==kind)&&(topic.isEmpty||c.topics.contains(topic))&&c.matches(query)).toList();
@@ -66,7 +69,7 @@ class MaterialLibrary {
     }
     if(materialGuides.keys.any((name)=>!sources.containsKey(name)))throw const FormatException('存在未关联范文的素材指导');
     final names=sources.keys.toSet();
-    for(final card in [...standaloneMaterials,...contemporaryMaterials]){
+    for(final card in [...standaloneMaterials,...contemporaryMaterials,...thirdBatchMaterials]){
       final g=card.guide,s=card.source,uri=Uri.tryParse(card.source.url);
       if(!RegExp(r'^[a-z0-9-]+$').hasMatch(g.id)||!ids.add(g.id)||!names.add(s.name)||
         !kinds.contains(s.kind)||uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty||
@@ -81,6 +84,15 @@ class MaterialLibrary {
         if(p==null||!seedPoems.any((x)=>x.author==p.author&&x.title==p.title&&x.content.contains(p.quote)))throw FormatException('素材关联诗词未匹配：${g.id}/$id');
       }
       cards.add(card);
+    }
+    final synthesisIds=<String>{};
+    for(final s in materialSyntheses){
+      if(!synthesisIds.add(s.id)||s.materialIds.length<3||
+        s.materialIds.toSet().length!=s.materialIds.length||
+        s.materialIds.any((id)=>!ids.contains(id))||
+        [s.title,s.topic,s.paragraph,s.technique].any((v)=>v.trim().isEmpty)){
+        throw FormatException('组合论证无效：'+s.id);
+      }
     }
     return MaterialLibrary._(List.unmodifiable(cards));
   }
