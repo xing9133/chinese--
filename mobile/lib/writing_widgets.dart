@@ -56,7 +56,7 @@ class WritingNotebook extends StatefulWidget{
   @override State<WritingNotebook> createState()=>_WritingNotebookState();
 }
 class _WritingNotebookState extends State<WritingNotebook>{
-  static const labels={'':'全部','essay':'范文收藏','material':'素材收藏','excerpt':'精彩摘抄','progress':'阅读书签','note':'个人笔记'};
+  static const labels={'':'全部','essay':'范文收藏','material':'素材收藏','excerpt':'精彩摘抄','progress':'阅读书签','note':'个人笔记','language':'语言训练收藏','practice':'我的仿写练习'};
   String filter='';
   late Future<List<Map<String,Object?>>> data;
   @override void initState(){super.initState();data=widget.study.rows();}
@@ -82,7 +82,7 @@ class _WritingNotebookState extends State<WritingNotebook>{
       if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
       final all=snapshot.data!,rows=all.where((r)=>filter.isEmpty||r['kind']==filter).toList();
       return ListView(padding:const EdgeInsets.all(16),children:[
-        const Text('收藏、书签、摘抄和笔记保存在本机。可使用个人资料备份导出。'),
+        const Text('收藏、书签、摘抄、笔记和仿写练习保存在本机。可使用个人资料备份导出。'),
         Wrap(spacing:8,children:[for(final entry in labels.entries)ChoiceChip(
           label:Text(entry.value+' '+all.where((r)=>entry.key.isEmpty||r['kind']==entry.key).length.toString()),
           selected:filter==entry.key,onSelected:(_)=>setState(()=>filter=entry.key))]),
@@ -91,7 +91,7 @@ class _WritingNotebookState extends State<WritingNotebook>{
           Text(labels[r['kind']]??'',style:Theme.of(context).textTheme.labelMedium),
           Text(r['title'] as String,style:Theme.of(context).textTheme.titleMedium),
           if(r['kind']=='progress')Text('已保存第 '+((int.tryParse(r['content'] as String)??0)+1).toString()+' 段'),
-          if(r['kind']=='excerpt')SelectableText(r['content'] as String),
+          if(r['kind']=='excerpt'||r['kind']=='practice')SelectableText(r['content'] as String),
           if((r['note'] as String).isNotEmpty)SelectableText(r['note'] as String),
           Wrap(children:[
             TextButton(onPressed:()async{
@@ -102,8 +102,8 @@ class _WritingNotebookState extends State<WritingNotebook>{
               }else{refresh();}
             },child:const Text('查看原文')),
             if(r['kind']=='excerpt'||r['kind']=='note')TextButton(onPressed:()=>edit(r),child:const Text('编辑笔记')),
-            if(r['kind']=='excerpt'||r['kind']=='note')TextButton(onPressed:()async{
-              await Clipboard.setData(ClipboardData(text:r['kind']=='excerpt'?r['content'] as String:r['note'] as String));
+            if(['excerpt','note','practice'].contains(r['kind']))TextButton(onPressed:()async{
+              await Clipboard.setData(ClipboardData(text:r['kind']=='note'?r['note'] as String:r['content'] as String));
               if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制')));
             },child:const Text('复制')),
             TextButton(onPressed:()=>remove(r),child:const Text('删除')),
