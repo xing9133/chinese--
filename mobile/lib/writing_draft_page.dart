@@ -42,17 +42,17 @@ class _DraftHomeState extends State<DraftHome>{
 }
 
 class DraftEditor extends StatefulWidget{
-  const DraftEditor({super.key,required this.store,this.initial,this.initialPrompt=''});
+  const DraftEditor({super.key,required this.store,this.initial,this.initialPrompt='',this.initialTitle='',this.initialBody=''});
   final PoetryStore store;
   final Map<String,Object?>? initial;
-  final String initialPrompt;
+  final String initialPrompt,initialTitle,initialBody;
   @override State<DraftEditor> createState()=>_DraftEditorState();
 }
 class _DraftEditorState extends State<DraftEditor>{
   late final String draft=widget.initial?['draft_id'] as String? ??newDraftId();
-  late final title=TextEditingController(text:widget.initial?['title'] as String? ??'');
+  late final title=TextEditingController(text:widget.initial?['title'] as String? ??widget.initialTitle);
   late final prompt=TextEditingController(text:widget.initial?['prompt'] as String? ??widget.initialPrompt);
-  late final body=TextEditingController(text:widget.initial?['body'] as String? ??'');
+  late final body=TextEditingController(text:widget.initial?['body'] as String? ??widget.initialBody);
   late Map<String,Object?>? saved=widget.initial;
   bool busy=false;
   String status='';
