@@ -9,6 +9,7 @@ import 'excerpt_page.dart';
 import 'writing_study.dart';
 import 'writing_widgets.dart';
 import 'poetry_transfer_page.dart';
+import 'writing_plan_page.dart';
 
 class EssayPage extends StatefulWidget {
   const EssayPage({super.key,required this.store,this.initialTopic});
@@ -31,6 +32,7 @@ class _EssayPageState extends State<EssayPage>{
       Text('从背诵到表达',style:Theme.of(context).textTheme.headlineSmall),
       Text('试点：$completed / ${lib.topics.length} 个主题完成三篇 · 实际 ${lib.essays.length} 篇原创学习范文'),
       const Text('AI辅助原创示范，待高中语文教师审阅。非真实高考满分作文，不保证考试分数；请学习立意和写法，不整篇套背。离线阅读不调用API。'),
+      Card(child:ListTile(leading:const Icon(Icons.edit_document),title:const Text('作文审题与立意'),subtitle:const Text('审题 · 确认立意 · 诗词事例组合 · 写作提纲'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingPlanPage(library:lib,store:widget.store,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay)))))))),
       Card(child:ListTile(leading:const Icon(Icons.manage_search),title:const Text('作文寻诗 · 一诗多用'),subtitle:const Text('输入题目 · 跨主题迁移 · 避免生搬硬套'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryTransferPage(library:lib,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay)))))))),
       Card(child:ListTile(leading:const Icon(Icons.bookmarks_outlined),title:const Text('我的作文学习本'),subtitle:const Text('收藏 · 阅读书签 · 摘抄 · 笔记'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingNotebook(study:study,openItem:(ctx,kind,target)async{
         for(final e in lib.essays){
