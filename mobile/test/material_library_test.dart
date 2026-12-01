@@ -13,12 +13,12 @@ void main(){
     lib=MaterialLibrary.fromEssays(essays);
   });
   test('essay provenance is preserved and standalone sources have guidance',(){
-    expect(lib.cards.length,75);
-    expect(lib.cards.map((c)=>c.id).toSet().length,75);
-    expect(lib.cards.expand((c)=>c.guide.uses).length,161);
+    expect(lib.cards.length,100);
+    expect(lib.cards.map((c)=>c.id).toSet().length,100);
+    expect(lib.cards.expand((c)=>c.guide.uses).length,220);
     expect(lib.search(kind:'古史传说').length,1);
     expect(lib.search(kind:'当代事例').map((c)=>c.id),containsAll(['tu-youyou','blue-led']));
-    expect(lib.cards.where((c)=>c.essays.isEmpty).length,64);
+    expect(lib.cards.where((c)=>c.essays.isEmpty).length,89);
     for(final c in lib.cards){
       if(c.essays.isEmpty){expect(c.poems,isNotEmpty);}else{
         expect(c.essays.every((e)=>e.materials.any((m)=>m.name==c.source.name&&m.source==c.source.source&&m.url==c.source.url&&m.kind==c.source.kind&&m.note==c.source.note)),isTrue);
@@ -28,11 +28,12 @@ void main(){
     }
   });
   test('multi-case examples reference real cards and have distinct paragraphs',(){
-    expect(lib.syntheses.length,12);
+    expect(lib.syntheses.length,30);
     final ids=lib.cards.map((c)=>c.id).toSet();
-    expect(lib.syntheses.every((s)=>s.materialIds.length==3&&s.materialIds.every(ids.contains)&&s.technique.isNotEmpty),isTrue);
+    expect(lib.syntheses.every((s)=>s.materialIds.length>=2&&s.materialIds.length<=3&&s.materialIds.every(ids.contains)&&s.technique.isNotEmpty),isTrue);
     final paragraphs=[...lib.cards.expand((c)=>c.guide.uses.map((u)=>u.paragraph)),...lib.syntheses.map((s)=>s.paragraph)];
-    expect(paragraphs.toSet().length,173);
+    expect(paragraphs.toSet().length,250);
+    expect(lib.syntheses.singleWhere((s)=>s.id=='synth-choice').materialIds.length,2);
     final shen=lib.cards.singleWhere((c)=>c.id=='shen-cong-wen-costume');
     expect(shen.guide.uses.first.paragraph,contains('从文字中寻人间烟火'));
   });
@@ -50,6 +51,9 @@ void main(){
     expect(lib.search(query:'师说',kind:'古代文献').map((c)=>c.id),contains('han-yu-teacher'));
     expect(lib.search(topic:'文化传承').map((c)=>c.id),contains('national-rare-books'));
     expect(lib.search(topic:'尊重生命').map((c)=>c.id),containsAll(['feng-zi-kai-life','goodall-chimp']));
+    expect(lib.search(query:'木拱桥',topic:'文化传承').map((c)=>c.id),contains('unesco-wood-bridges'));
+    expect(lib.search(topic:'诚信').map((c)=>c.id),containsAll(['ji-bu-promise','shang-yang-promise']));
+    expect(lib.search(query:'引力波').map((c)=>c.id),contains('ligo-collaboration'));
   });
   test('missing provenance is rejected rather than inventing a source',(){
     expect(()=>MaterialLibrary.fromEssays(EssayLibrary(essays.topics,[])),throwsFormatException);
