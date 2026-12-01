@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'writing_study.dart';
 
-Future<String?> editWritingNote(BuildContext context,String initial)async{
-  final controller=TextEditingController(text:initial);
-  try{
-    return await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('个人写作笔记'),
-      content:TextField(controller:controller,maxLength:5000,minLines:3,maxLines:8,decoration:const InputDecoration(hintText:'记录立意、可借鉴的写法或自己的练习')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:const Text('保存'))]));
-  }finally{controller.dispose();}
+Future<String?> editWritingNote(BuildContext context,String initial)=>showDialog<String>(
+  context:context,builder:(_)=>_WritingNoteDialog(initial:initial));
+class _WritingNoteDialog extends StatefulWidget{
+  const _WritingNoteDialog({required this.initial});
+  final String initial;
+  @override State<_WritingNoteDialog> createState()=>_WritingNoteDialogState();
+}
+class _WritingNoteDialogState extends State<_WritingNoteDialog>{
+  late final controller=TextEditingController(text:widget.initial);
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AlertDialog(
+    title:const Text('个人写作笔记'),
+    content:TextField(controller:controller,maxLength:5000,minLines:3,maxLines:8,decoration:const InputDecoration(hintText:'记录立意、可借鉴的写法或自己的练习')),
+    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(context,controller.text.trim()),child:const Text('保存'))]);
 }
 
 class WritingFavoriteButton extends StatefulWidget{
@@ -42,7 +48,7 @@ class _WritingFavoriteButtonState extends State<WritingFavoriteButton>{
     onPressed:busy?null:toggle);
 }
 
-typedef OpenWritingItem=bool Function(BuildContext context,String kind,String target);
+typedef OpenWritingItem=Future<bool> Function(BuildContext context,String kind,String target);
 class WritingNotebook extends StatefulWidget{
   const WritingNotebook({super.key,required this.study,required this.openItem});
   final WritingStudyStore study;
@@ -89,9 +95,11 @@ class _WritingNotebookState extends State<WritingNotebook>{
           if((r['note'] as String).isNotEmpty)SelectableText(r['note'] as String),
           Wrap(children:[
             TextButton(onPressed:()async{
-              if(!widget.openItem(context,r['kind'] as String,r['target'] as String)){
+              final opened=await widget.openItem(context,r['kind'] as String,r['target'] as String);
+              if(!context.mounted)return;
+              if(!opened){
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('当前内容包未找到原文，已保留本地记录')));
-              }
+              }else{refresh();}
             },child:const Text('查看原文')),
             if(r['kind']=='excerpt'||r['kind']=='note')TextButton(onPressed:()=>edit(r),child:const Text('编辑笔记')),
             if(r['kind']=='excerpt'||r['kind']=='note')TextButton(onPressed:()async{

@@ -30,10 +30,10 @@ class _EssayPageState extends State<EssayPage>{
       Text('从背诵到表达',style:Theme.of(context).textTheme.headlineSmall),
       Text('试点：$completed / ${lib.topics.length} 个主题完成三篇 · 实际 ${lib.essays.length} 篇原创学习范文'),
       const Text('AI辅助原创示范，待高中语文教师审阅。非真实高考满分作文，不保证考试分数；请学习立意和写法，不整篇套背。离线阅读不调用API。'),
-      Card(child:ListTile(leading:const Icon(Icons.bookmarks_outlined),title:const Text('我的作文学习本'),subtitle:const Text('收藏 · 阅读书签 · 摘抄 · 笔记'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingNotebook(study:study,openItem:(ctx,kind,target){
+      Card(child:ListTile(leading:const Icon(Icons.bookmarks_outlined),title:const Text('我的作文学习本'),subtitle:const Text('收藏 · 阅读书签 · 摘抄 · 笔记'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingNotebook(study:study,openItem:(ctx,kind,target)async{
         for(final e in lib.essays){
           if(e.id==target){
-            Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)));
+            await Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)));
             return true;
           }
         }
@@ -41,7 +41,7 @@ class _EssayPageState extends State<EssayPage>{
           final materials=MaterialLibrary.fromEssays(lib);
           for(final card in materials.cards){
             if(card.id==target){
-              Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:card,study:study,openEssay:(c,e){Navigator.push(c,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)));})));
+              await Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:card,study:study,openEssay:(c,e){Navigator.push(c,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)));})));
               return true;
             }
           }
@@ -104,7 +104,7 @@ class _EssayReaderState extends State<EssayReader>{
       await Clipboard.setData(ClipboardData(text:essay.title+'\n\n'+essay.body));
       if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制学习范文正文')));
     }),
-  ]),body:ListView(padding:const EdgeInsets.all(20),children:[
+  ]),body:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Text(essay.title,style:Theme.of(context).textTheme.headlineSmall,textAlign:TextAlign.center),
     Text('${essay.topic} · ${essay.hanCount}汉字 · 待教师审阅',textAlign:TextAlign.center),
     const SizedBox(height:16),
@@ -151,5 +151,5 @@ class _EssayReaderState extends State<EssayReader>{
     const SizedBox(height:12),
     Text('动笔练习',style:Theme.of(context).textTheme.titleLarge),Text(essay.exercise),
     const SizedBox(height:16),
-  ]));
+  ])));
 }
