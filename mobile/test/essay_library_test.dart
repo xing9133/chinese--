@@ -7,7 +7,7 @@ import 'package:poetry_atlas/scene_pack.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   final catalog=applyScenePack(SceneCatalog.baseline(),File('assets/scenes_expansion.json').readAsStringSync()).catalog;
-  final sources=['assets/essays_pilot.json','assets/essays_rc16_2a.json','assets/essays_rc16_2b.json','assets/essays_rc16_4.json','assets/essays_rc16_5.json','assets/essays_rc16_6.json']
+  final sources=['assets/essays_pilot.json','assets/essays_rc16_2a.json','assets/essays_rc16_2b.json','assets/essays_rc16_4.json','assets/essays_rc16_5.json','assets/essays_rc16_6.json','assets/essays_rc16_7.json']
     .map((path)=>jsonDecode(File(path).readAsStringSync()) as Map).toList();
   final combined=Map<String,dynamic>.from(sources.first);
   combined['essays']=sources.expand((s)=>s['essays'] as List).toList();
@@ -15,7 +15,7 @@ void main(){
   test('pilot contains full original essays, theme-linked exact quotes and complete learning notes',(){
     final lib=EssayLibrary.parse(raw,catalog);
     expect(lib.topics.length,10);
-    expect(lib.essays.length,21);
+    expect(lib.essays.length,24);
     expect(lib.forTopic('遭遇挫折').map((e)=>e.genre).toSet(),EssayLibrary.genres.toSet());
     expect(lib.forTopic('坚持初心').length,3);
     expect(lib.forTopic('怀才不遇').length,3);
@@ -31,10 +31,10 @@ void main(){
       expect(e.exercise,isNotEmpty);
     }
   });
-  test('bundled loader merges the six offline essay packs',()async{
+  test('bundled loader merges the seven offline essay packs',()async{
     final lib=await EssayLibrary.load();
-    expect(lib.essays.length,21);
-    for(final topic in ['遭遇挫折','坚持初心','怀才不遇','勤奋学习','责任担当','家国情怀','友情']){
+    expect(lib.essays.length,24);
+    for(final topic in ['遭遇挫折','坚持初心','怀才不遇','勤奋学习','责任担当','家国情怀','友情','感恩']){
       expect(lib.forTopic(topic).length,3);
     }
   });
