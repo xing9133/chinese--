@@ -58,6 +58,7 @@ class _TransferDetailState extends State<TransferDetail>{
   @override Widget build(BuildContext context){
     final card=widget.card;
     final related=widget.library.related(card,use.topic);
+    final contrast=transferContrasts[card.id+'|'+use.topic];
     return Scaffold(appBar:AppBar(title:const Text('一诗多用 · 迁移指导')),body:ListView(padding:const EdgeInsets.all(20),children:[
       SelectableText(card.source.quote,style:Theme.of(context).textTheme.headlineSmall),
       Text('${card.source.dynasty} · ${card.source.author}《${card.source.title}》'),
@@ -75,6 +76,14 @@ class _TransferDetailState extends State<TransferDetail>{
       const SizedBox(height:12),
       Text('避免生搬硬套',style:TextStyle(color:Theme.of(context).colorScheme.error,fontWeight:FontWeight.bold)),Text(use.caution),
       const Divider(),
+      if(contrast!=null)...[
+        Text('误用与修改对照',style:Theme.of(context).textTheme.titleLarge),
+        Text('错误示范：'+contrast.wrong,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+        Text('问题所在：'+contrast.reason),
+        const SizedBox(height:8),
+        SelectableText('修改示范：'+contrast.revision),
+        const Divider(),
+      ],
       Text('同一立意的其他名句',style:Theme.of(context).textTheme.titleLarge),
       if(related.isEmpty)const Text('该主题暂未收录其他有指导的名句。'),
       for(final m in related)Card(child:ListTile(title:Text(m.card.source.quote),subtitle:Text('${m.card.source.author}《${m.card.source.title}》\n${m.use.bridge}'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>TransferDetail(library:widget.library,card:m.card,initialTopic:m.use.topic,openEssay:widget.openEssay))))),
