@@ -2,6 +2,9 @@ import 'essay_library.dart';
 import 'scenes.dart';
 import 'seed_poems.dart';
 
+part 'language_training_expansion.dart';
+part 'language_close_reading.dart';
+
 const languageCategories=['开篇训练','结尾训练','段落表达','诗词融入','专项仿写','修改训练','范文细读'];
 class LanguageLesson {
   const LanguageLesson(this.id,this.category,this.title,this.topic,this.example,this.technique,this.task,this.checks,{this.before='',this.poemId='',this.essayId='',this.paragraph=-1});
@@ -28,10 +31,13 @@ class LanguageLibrary{
     return paras[i];
   }
   void validate(){
-    final ids=<String>{};
+    final ids=<String>{},texts=<String>{},linked=<String>{};
     for(final l in lessons){
       if(!RegExp(r'^lang-[a-z0-9-]+$').hasMatch(l.id)||!ids.add(l.id)||!languageCategories.contains(l.category)||l.checks.length<2||
         [l.title,l.topic,l.technique,l.task,...l.checks].any((s)=>s.trim().isEmpty)||exampleFor(l).trim().isEmpty)throw FormatException('语言训练卡无效：${l.id}');
+      final example=exampleFor(l).replaceAll(RegExp(r'\s+'),'');
+      if(!texts.add(example))throw FormatException('重复训练示范：${l.id}');
+      if(l.essayId.isNotEmpty&&!linked.add(l.essayId+'|'+l.paragraph.toString()))throw FormatException('重复范文选段：${l.id}');
       if(l.poemId.isNotEmpty){
         final p=l.poem;
         if(p==null||!seedPoems.any((s)=>s.author==p.author&&s.title==p.title&&s.content.contains(p.quote)))throw FormatException('诗词原文未匹配：${l.id}');
@@ -148,4 +154,6 @@ const languageLessons=<LanguageLesson>[
   LanguageLesson('lang-read-mountain','范文细读','把抽象观点落回草稿','遭遇挫折','','结尾由草稿中的错题回到陆游山路，行动与意象相互照应；没有承诺之后必然成功。','为另一篇失败主题文章写结尾，使用前文已有物件而非新的诗句。',['回应正文细节','承认现实限制','不突然升华'],essayId:'setback-argument-01'),
   LanguageLesson('lang-read-clock','范文细读','让声音代替解释','坚持初心','','旧楼拆除后，作者在剪辑文件中保留钟声。以动作和听觉收束全文，没有直接宣布什么是初心。','读完全文，尝试用一件与记忆相关的声音或物件收束自己的叙事。',['意象在前文出现','动作自然','不过度解释象征意义'],essayId:'principle-narrative-01'),
   LanguageLesson('lang-read-bamboo','范文细读','由观察引出议论','坚持初心','','竹梢、叶声、地下根须形成从可见到不可见的观察过程，为后文讨论所守之物作铺垫。','选择自己熟悉的植物或物件，写一段观察，并自然引出一个观点。',['观察真实具体','观点源于所写对象','不强行赋予所有细节象征'],essayId:'principle-philosophy-01',paragraph:0),
+  ...expandedLanguageLessons,
+  ...expandedCloseReadings,
 ];
