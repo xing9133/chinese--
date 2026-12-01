@@ -3,6 +3,7 @@ import 'scenes.dart';
 import 'seed_poems.dart';
 
 part 'material_expansion_18_2.dart';
+part 'material_expansion_18_2b.dart';
 
 class MaterialUse {
   const MaterialUse(this.topic,this.paragraph);
@@ -65,7 +66,7 @@ class MaterialLibrary {
     }
     if(materialGuides.keys.any((name)=>!sources.containsKey(name)))throw const FormatException('存在未关联范文的素材指导');
     final names=sources.keys.toSet();
-    for(final card in standaloneMaterials){
+    for(final card in [...standaloneMaterials,...contemporaryMaterials]){
       final g=card.guide,s=card.source,uri=Uri.tryParse(card.source.url);
       if(!RegExp(r'^[a-z0-9-]+$').hasMatch(g.id)||!ids.add(g.id)||!names.add(s.name)||
         !kinds.contains(s.kind)||uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty||
