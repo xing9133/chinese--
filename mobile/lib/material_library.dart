@@ -41,6 +41,16 @@ class MaterialLibrary {
   final List<WritingMaterial> cards;
   static const kinds=['古史传说','寓言典故','古代文献','历史事例','近现代事例','当代事例'];
   List<MaterialSynthesis> get syntheses=>materialSyntheses;
+  List<String> get synthesisTopics=>syntheses.map((s)=>s.topic).toSet().toList()..sort();
+  List<MaterialSynthesis> searchSyntheses({String query='',String topic=''}) {
+    final words=query.trim().toLowerCase().split(RegExp(r'[\s，、,]+')).where((w)=>w.isNotEmpty);
+    final names={for(final c in cards)c.id:c.source.name};
+    return syntheses.where((s){
+      if(topic.isNotEmpty&&s.topic!=topic)return false;
+      final haystack=[s.title,s.topic,s.paragraph,s.technique,...s.materialIds.map((id)=>names[id]??'')].join(' ').toLowerCase();
+      return words.every(haystack.contains);
+    }).toList();
+  }
   List<String> get topics=>cards.expand((c)=>c.topics).toSet().toList()..sort();
   List<WritingMaterial> search({String query='',String kind='',String topic=''})=>cards.where((c)=>
     (kind.isEmpty||c.source.kind==kind)&&(topic.isEmpty||c.topics.contains(topic))&&c.matches(query)).toList();
