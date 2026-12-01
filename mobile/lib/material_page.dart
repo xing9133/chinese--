@@ -61,7 +61,7 @@ class MaterialDetail extends StatelessWidget {
       Text(card.source.name,style:Theme.of(context).textTheme.headlineSmall),
       Text(card.source.kind+' · 离线学习素材'),
       const SizedBox(height:12),
-      Text('史实与文本摘要',style:Theme.of(context).textTheme.titleLarge),
+      Text('事迹与文本摘要',style:Theme.of(context).textTheme.titleLarge),
       SelectableText(card.guide.summary,style:const TextStyle(height:1.65)),
       const Divider(),
       Text('按立意学习运用',style:Theme.of(context).textTheme.titleLarge),
@@ -82,7 +82,14 @@ class MaterialDetail extends StatelessWidget {
       Text('出处与核查',style:Theme.of(context).textTheme.titleLarge),
       SelectableText(card.source.source),SelectableText(card.source.url),
       TextButton.icon(onPressed:()=>copy(context,card.source.source+'\n'+card.source.url),icon:const Icon(Icons.copy),label:const Text('复制出处')),
+      if(card.poems.isNotEmpty)...[
+        const Divider(),
+        Text('可搭配诗词',style:Theme.of(context).textTheme.titleLarge),
+        const Text('为现代写作的主题联想，并非诗词原本描写此事。请先说明事例与诗意的联系。'),
+        for(final poem in card.poems)Card(child:ListTile(title:SelectableText(poem.quote),subtitle:Text(poem.dynasty+' · '+poem.author+'《'+poem.title+'》'),trailing:IconButton(icon:const Icon(Icons.copy),tooltip:'复制诗句及出处',onPressed:()=>copy(context,poem.quote+' —— '+poem.author+'《'+poem.title+'》')))),
+      ],
       Text('关联范文',style:Theme.of(context).textTheme.titleLarge),
+      if(card.essays.isEmpty)const Text('独立素材，尚未关联现有完整范文。可在审题与立意中按主题组合使用。'),
       for(final essay in card.essays)ListTile(title:Text(essay.title),subtitle:Text(essay.topic+' · '+essay.genre),trailing:const Icon(Icons.chevron_right),onTap:()=>openEssay(context,essay)),
     ]),
   );
