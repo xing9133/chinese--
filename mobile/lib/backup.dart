@@ -4,6 +4,8 @@ import 'package:sqflite/sqflite.dart';
 import 'store.dart';
 import 'notes.dart';
 import 'writing_study.dart';
+import 'writing_drafts.dart';
+import 'writing_review.dart';
 
 const maxBackupBytes=50*1024*1024;
 const optionalProvenance={'source_work','source_edition','source_location','source_url','license','verification'};
@@ -14,6 +16,7 @@ const backupColumns=<String,List<String>>{
   'journal':['day','title','body','poem_title','author','dynasty','quote','scope','updated_at'],
   'ai_notes':['cache_key','payload','model','usage','created_at'],
   'writing_study':writingColumns,
+  'writing_revisions':revisionColumns,
 };
 
 Future<List<int>> exportPersonal(PoetryStore store) async {
@@ -40,7 +43,7 @@ Map<String,List<Map<String,Object?>>> parsePersonal(List<int> bytes){
   if(raw is! Map||raw['format']!='poetryatlas-personal'||raw['version']!=1)throw const FormatException('备份版本无效');
   final result=<String,List<Map<String,Object?>>>{};
   for(final entry in backupColumns.entries){
-    final items=entry.key=='writing_study'&&!raw.containsKey(entry.key)?<dynamic>[]:raw[entry.key];
+    final items=['writing_study','writing_revisions'].contains(entry.key)&&!raw.containsKey(entry.key)?<dynamic>[]:raw[entry.key];
     if(items is! List||items.length>100000)throw const FormatException('备份记录无效');
     result[entry.key]=items.map<Map<String,Object?>>((item){
       if(item is! Map)throw const FormatException('备份记录无效');
@@ -52,6 +55,13 @@ Map<String,List<Map<String,Object?>>> parsePersonal(List<int> bytes){
         row[column]=value;
       }
       if(entry.key=='writing_study')return validateWritingRow(row);
+      if(entry.key=='writing_revisions'){
+        final valid=validateRevision(row);
+        if((valid['review'] as String).isNotEmpty){
+          valid['review']=jsonEncode(validateEssayReview(jsonDecode(valid['review'] as String),valid['body'] as String,hasPrompt:(valid['prompt'] as String).trim().isNotEmpty));
+        }
+        return valid;
+      }
       final id=row['id'];
       if((entry.key=='source'||entry.key=='favorites')&&(id is! String||!RegExp(r'^[a-f0-9]{64}$').hasMatch(id)))throw const FormatException('诗词ID无效');
       if(entry.key=='source'&&(row['content'] as String).trim().isEmpty)throw const FormatException('原文为空');
