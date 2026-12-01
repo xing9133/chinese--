@@ -26,7 +26,7 @@ class EssayLibrary {
   final List<String> topics;
   final List<StudyEssay> essays;
   static const asset='assets/essays_pilot.json';
-  static const additionalAssets=['assets/essays_rc16_2a.json','assets/essays_rc16_2b.json'];
+  static const additionalAssets=['assets/essays_rc16_2a.json','assets/essays_rc16_2b.json','assets/essays_rc16_4.json'];
   static const genres=['议论性散文','叙事抒情散文','文化哲思散文'];
   List<StudyEssay> forTopic(String topic)=>essays.where((e)=>e.topic==topic).toList();
   static Future<EssayLibrary> load()async{
@@ -79,7 +79,7 @@ class EssayLibrary {
         if(ref is! Map)throw const FormatException('诗词引用无效');
         final refId=field(ref['id'],100),p=catalog.excerpts[refId];
         if(p==null||!topicIds[topic]!.contains(refId)||!seen.add(refId)||!body.contains(p.quote)||
-          !seedPoems.any((s)=>s.author==p.author&&s.title==p.title&&s.content.contains(p.quote)))throw const FormatException('引用与主题或内置全文不匹配');
+          !seedPoems.any((s)=>s.author==p.author&&s.title==p.title&&s.content.contains(p.quote)))throw FormatException('引用与主题或内置全文不匹配：$id / $refId');
         citations.add(EssayReference(refId,p,field(ref['use'],500),field(ref['caution'],500)));
       }
       // In this pilot, Chinese double quotation marks are reserved for source
