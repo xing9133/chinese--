@@ -96,16 +96,30 @@ class MaterialDetail extends StatelessWidget {
   );
 }
 
-class MaterialSynthesisPage extends StatelessWidget{
+class MaterialSynthesisPage extends StatefulWidget{
   const MaterialSynthesisPage({super.key,required this.library,required this.openEssay,this.study});
   final MaterialLibrary library;
   final OpenRelatedEssay openEssay;
   final WritingStudyStore? study;
-  @override Widget build(BuildContext context)=>Scaffold(
+  @override State<MaterialSynthesisPage> createState()=>_MaterialSynthesisPageState();
+}
+class _MaterialSynthesisPageState extends State<MaterialSynthesisPage>{
+  final query=TextEditingController();
+  String topic='';
+  @override void dispose(){query.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final library=widget.library,openEssay=widget.openEssay,study=widget.study;
+    final rows=library.searchSyntheses(query:query.text,topic:topic);
+    return Scaffold(
     appBar:AppBar(title:const Text('多人物排比论证')),
     body:ListView(padding:const EdgeInsets.all(16),children:[
       const Text('从共同论点出发，选择相互补充的事例；以排比铺展论据，以分析收束观点。不必在每段强行凑齐三个名人。以下为原创示范，待教师评阅。'),
-      for(final s in library.syntheses)Card(child:ExpansionTile(
+      const SizedBox(height:12),
+      TextField(controller:query,onChanged:(_)=>setState((){}),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),labelText:'搜索立意、人物、写法或段落',suffixIcon:IconButton(icon:const Icon(Icons.clear),tooltip:'清空搜索',onPressed:()=>setState(query.clear)))),
+      DropdownButton<String>(isExpanded:true,value:topic,items:[const DropdownMenuItem(value:'',child:Text('全部立意')),for(final t in library.synthesisTopics)DropdownMenuItem(value:t,child:Text(t))],onChanged:(v)=>setState(()=>topic=v??'')),
+      Text('找到 '+rows.length.toString()+' 组组合论证'),
+      if(rows.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('未找到匹配段落，可更换关键词或取消主题筛选。')),
+      for(final s in rows)Card(key:ValueKey(s.id),child:ExpansionTile(
         title:Text(s.title),subtitle:Text(s.topic+' · '+s.materialIds.length.toString()+' 组事例'),
         children:[Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           SelectableText(s.paragraph,style:const TextStyle(fontSize:17,height:1.8)),
@@ -122,4 +136,5 @@ class MaterialSynthesisPage extends StatelessWidget{
         ]))],
       )),
     ]));
+  }
 }
