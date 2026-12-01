@@ -1,7 +1,7 @@
 name: poetry_atlas
 description: PoetryAtlas local-first classical Chinese poetry companion.
 publish_to: 'none'
-version: 2.0.0-rc.17.6+50
+version: 2.0.0-rc.17.7+51
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
