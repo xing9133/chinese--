@@ -11,6 +11,7 @@ import 'store.dart';
 import 'writing_study.dart';
 import 'writing_plan.dart';
 import 'writing_plan_ai.dart';
+import 'writing_draft_page.dart';
 
 class WritingPlanPage extends StatefulWidget {
   const WritingPlanPage({super.key,required this.library,required this.store,required this.openEssay});
@@ -126,6 +127,7 @@ class _WritingPlanPageState extends State<WritingPlanPage>{
         Text('同主题学习范文',style:Theme.of(context).textTheme.titleLarge),
         if(essays.isEmpty)const Text('暂无同主题范文。'),
         for(final e in essays)ListTile(title:Text(e.title),subtitle:Text(e.genre),onTap:()=>widget.openEssay(context,e)),
+        OutlinedButton.icon(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftEditor(store:widget.store,initialPrompt:prompt.text.trim()))),icon:const Icon(Icons.edit),label:const Text('以当前题目开始写作')),
         FilledButton.icon(onPressed:()=>copyPlan(lib),icon:const Icon(Icons.copy),label:const Text('复制当前写作练习计划')),
         const Text('诗词用于启发或表达，事例承担具体论证。材料不足时不必堆砌；范文及提纲均为学习示例，待教师评阅。'),
       ],
