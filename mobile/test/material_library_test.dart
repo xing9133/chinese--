@@ -13,12 +13,12 @@ void main(){
     lib=MaterialLibrary.fromEssays(essays);
   });
   test('essay provenance is preserved and standalone sources have guidance',(){
-    expect(lib.cards.length,46);
-    expect(lib.cards.map((c)=>c.id).toSet().length,46);
-    expect(lib.cards.expand((c)=>c.guide.uses).length,103);
+    expect(lib.cards.length,58);
+    expect(lib.cards.map((c)=>c.id).toSet().length,58);
+    expect(lib.cards.expand((c)=>c.guide.uses).length,127);
     expect(lib.search(kind:'古史传说').length,1);
     expect(lib.search(kind:'当代事例').map((c)=>c.id),containsAll(['tu-youyou','blue-led']));
-    expect(lib.cards.where((c)=>c.essays.isEmpty).length,35);
+    expect(lib.cards.where((c)=>c.essays.isEmpty).length,47);
     for(final c in lib.cards){
       if(c.essays.isEmpty){expect(c.poems,isNotEmpty);}else{
         expect(c.essays.every((e)=>e.materials.any((m)=>m.name==c.source.name&&m.source==c.source.source&&m.url==c.source.url&&m.kind==c.source.kind&&m.note==c.source.note)),isTrue);
@@ -26,6 +26,15 @@ void main(){
       expect(c.guide.uses.every((u)=>u.paragraph.length>30),isTrue);
       expect(c.source.url,startsWith('https://'));
     }
+  });
+  test('multi-case examples reference real cards and have distinct paragraphs',(){
+    expect(lib.syntheses.length,7);
+    final ids=lib.cards.map((c)=>c.id).toSet();
+    expect(lib.syntheses.every((s)=>s.materialIds.length==3&&s.materialIds.every(ids.contains)&&s.technique.isNotEmpty),isTrue);
+    final paragraphs=[...lib.cards.expand((c)=>c.guide.uses.map((u)=>u.paragraph)),...lib.syntheses.map((s)=>s.paragraph)];
+    expect(paragraphs.toSet().length,134);
+    final shen=lib.cards.singleWhere((c)=>c.id=='shen-cong-wen-costume');
+    expect(shen.guide.uses.first.paragraph,contains('从文字中寻人间烟火'));
   });
   test('search combines text, category and cross-topic filters',(){
     expect(lib.search(query:'廉颇').map((c)=>c.id),containsAll(['lian-po','lin-xiang-ru-reconcile']));
