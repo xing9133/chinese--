@@ -6,6 +6,8 @@ part 'material_expansion_18_2.dart';
 part 'material_expansion_18_2b.dart';
 part 'material_expansion_18_2c.dart';
 part 'material_expansion_18_2d.dart';
+part 'material_expansion_18_2e.dart';
+part 'material_synthesis_18_2e.dart';
 part 'material_synthesis.dart';
 
 class MaterialUse {
@@ -70,7 +72,7 @@ class MaterialLibrary {
     }
     if(materialGuides.keys.any((name)=>!sources.containsKey(name)))throw const FormatException('存在未关联范文的素材指导');
     final names=sources.keys.toSet();
-    for(final card in [...standaloneMaterials,...contemporaryMaterials,...thirdBatchMaterials,...fourthBatchMaterials]){
+    for(final card in [...standaloneMaterials,...contemporaryMaterials,...thirdBatchMaterials,...fourthBatchMaterials,...fifthBatchMaterials]){
       final g=card.guide,s=card.source,uri=Uri.tryParse(card.source.url);
       if(!RegExp(r'^[a-z0-9-]+$').hasMatch(g.id)||!ids.add(g.id)||!names.add(s.name)||
         !kinds.contains(s.kind)||uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty||
@@ -88,7 +90,7 @@ class MaterialLibrary {
     }
     final synthesisIds=<String>{};
     for(final s in materialSyntheses){
-      if(!synthesisIds.add(s.id)||s.materialIds.length<3||
+      if(!synthesisIds.add(s.id)||(s.materialIds.length<2||s.materialIds.length>3)||
         s.materialIds.toSet().length!=s.materialIds.length||
         s.materialIds.any((id)=>!ids.contains(id))||
         [s.title,s.topic,s.paragraph,s.technique].any((v)=>v.trim().isEmpty)){
