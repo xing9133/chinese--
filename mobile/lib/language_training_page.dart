@@ -17,7 +17,8 @@ class LanguageTrainingPage extends StatefulWidget{
   @override State<LanguageTrainingPage> createState()=>_LanguageTrainingPageState();
 }
 class _LanguageTrainingPageState extends State<LanguageTrainingPage>{
-  String query='',category='';
+  String query='',category='',topic='';
+  bool unpracticed=false;
   final controller=TextEditingController();
   late Future<List<Map<String,Object?>>> progress;
   WritingStudyStore get study=>WritingStudyStore(widget.store.db);
@@ -29,9 +30,11 @@ class _LanguageTrainingPageState extends State<LanguageTrainingPage>{
   }
   @override Widget build(BuildContext context){
     final lib=widget.library;
-    final rows=lib.search(query,category:category);
+    final topics=lib.lessons.map((l)=>l.topic).toSet().toList()..sort();
+    final candidates=lib.search(query,category:category).where((l)=>topic.isEmpty||l.topic==topic).toList();
     return Scaffold(appBar:AppBar(title:const Text('作文语言训练')),body:FutureBuilder<List<Map<String,Object?>>>(future:progress,builder:(context,snapshot){
       final saved=(snapshot.data??[]).map((r)=>r['target']).toSet();
+      final rows=candidates.where((l)=>!unpracticed||!saved.contains(l.id)).toList();
       return ListView(padding:const EdgeInsets.all(16),children:[
         Text('读一段，练一种写法',style:Theme.of(context).textTheme.headlineSmall),
         Text('${lib.lessons.length} 个训练单元 · ${languageCategories.length} 类写作能力'),
@@ -41,6 +44,9 @@ class _LanguageTrainingPageState extends State<LanguageTrainingPage>{
         const SizedBox(height:12),
         TextField(controller:controller,onChanged:(v)=>setState(()=>query=v),decoration:InputDecoration(labelText:'搜索写法、主题或诗句',prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(icon:const Icon(Icons.clear),onPressed:()=>setState((){controller.clear();query='';})))),
         Wrap(spacing:8,children:[for(final c in ['',...languageCategories])ChoiceChip(label:Text(c.isEmpty?'全部':c),selected:category==c,onSelected:(_)=>setState(()=>category=c))]),
+        DropdownButton<String>(isExpanded:true,value:topic,items:[const DropdownMenuItem(value:'',child:Text('全部写作主题')),for(final t in topics)DropdownMenuItem(value:t,child:Text(t))],onChanged:(v)=>setState(()=>topic=v??'')),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('仅显示尚未保存练习的单元'),value:unpracticed,onChanged:snapshot.hasData?(v)=>setState(()=>unpracticed=v):null),
+        Text('当前筛选：${rows.length} 个训练单元'),
         if(rows.isEmpty)const Text('没有匹配的训练，试试其他关键词。'),
         for(final l in rows)Card(child:ListTile(title:Text(l.title),subtitle:Text(l.category+' · '+l.topic),leading:Icon(saved.contains(l.id)?Icons.check_circle_outline:Icons.edit_outlined),trailing:const Icon(Icons.chevron_right),onTap:()=>open(l))),
       ]);
