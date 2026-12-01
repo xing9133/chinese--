@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:sqflite/sqflite.dart';
 import 'store.dart';
 import 'notes.dart';
+import 'writing_study.dart';
 
 const maxBackupBytes=50*1024*1024;
 const optionalProvenance={'source_work','source_edition','source_location','source_url','license','verification'};
@@ -12,6 +13,7 @@ const backupColumns=<String,List<String>>{
   'excerpt_favorites':['id','title','author','dynasty','quote','saved_at','source_work','source_edition','source_location','source_url','license','verification'],
   'journal':['day','title','body','poem_title','author','dynasty','quote','scope','updated_at'],
   'ai_notes':['cache_key','payload','model','usage','created_at'],
+  'writing_study':writingColumns,
 };
 
 Future<List<int>> exportPersonal(PoetryStore store) async {
@@ -38,7 +40,7 @@ Map<String,List<Map<String,Object?>>> parsePersonal(List<int> bytes){
   if(raw is! Map||raw['format']!='poetryatlas-personal'||raw['version']!=1)throw const FormatException('备份版本无效');
   final result=<String,List<Map<String,Object?>>>{};
   for(final entry in backupColumns.entries){
-    final items=raw[entry.key];
+    final items=entry.key=='writing_study'&&!raw.containsKey(entry.key)?<dynamic>[]:raw[entry.key];
     if(items is! List||items.length>100000)throw const FormatException('备份记录无效');
     result[entry.key]=items.map<Map<String,Object?>>((item){
       if(item is! Map)throw const FormatException('备份记录无效');
@@ -49,6 +51,7 @@ Map<String,List<Map<String,Object?>>> parsePersonal(List<int> bytes){
         if(value is! String||value.length>500000)throw const FormatException('备份字段无效');
         row[column]=value;
       }
+      if(entry.key=='writing_study')return validateWritingRow(row);
       final id=row['id'];
       if((entry.key=='source'||entry.key=='favorites')&&(id is! String||!RegExp(r'^[a-f0-9]{64}$').hasMatch(id)))throw const FormatException('诗词ID无效');
       if(entry.key=='source'&&(row['content'] as String).trim().isEmpty)throw const FormatException('原文为空');

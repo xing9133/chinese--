@@ -6,6 +6,8 @@ import 'material_page.dart';
 import 'seed_poems.dart';
 import 'store.dart';
 import 'excerpt_page.dart';
+import 'writing_study.dart';
+import 'writing_widgets.dart';
 
 class EssayPage extends StatefulWidget {
   const EssayPage({super.key,required this.store,this.initialTopic});
@@ -16,6 +18,7 @@ class EssayPage extends StatefulWidget {
 class _EssayPageState extends State<EssayPage>{
   late Future<EssayLibrary> data;
   String filter='';
+  WritingStudyStore get study=>WritingStudyStore(widget.store.db);
   @override void initState(){super.initState();data=EssayLibrary.load();filter=widget.initialTopic??'';}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('诗文入作文')),body:FutureBuilder<EssayLibrary>(future:data,builder:(context,snapshot){
     if(snapshot.hasError)return Center(child:TextButton(onPressed:()=>setState(()=>data=EssayLibrary.load()),child:const Text('作文包校验失败，点击重试')));
@@ -27,10 +30,28 @@ class _EssayPageState extends State<EssayPage>{
       Text('从背诵到表达',style:Theme.of(context).textTheme.headlineSmall),
       Text('试点：$completed / ${lib.topics.length} 个主题完成三篇 · 实际 ${lib.essays.length} 篇原创学习范文'),
       const Text('AI辅助原创示范，待高中语文教师审阅。非真实高考满分作文，不保证考试分数；请学习立意和写法，不整篇套背。离线阅读不调用API。'),
+      Card(child:ListTile(leading:const Icon(Icons.bookmarks_outlined),title:const Text('我的作文学习本'),subtitle:const Text('收藏 · 阅读书签 · 摘抄 · 笔记'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingNotebook(study:study,openItem:(ctx,kind,target){
+        for(final e in lib.essays){
+          if(e.id==target){
+            Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)));
+            return true;
+          }
+        }
+        try{
+          final materials=MaterialLibrary.fromEssays(lib);
+          for(final card in materials.cards){
+            if(card.id==target){
+              Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:card,study:study,openEssay:(c,e){Navigator.push(c,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)));})));
+              return true;
+            }
+          }
+        }on FormatException{return false;}
+        return false;
+      }))))),
       Card(child:ListTile(leading:const Icon(Icons.auto_stories_outlined),title:const Text('作文素材库'),subtitle:const Text('人物事例 · 历史典故 · 跨主题论证'),trailing:const Icon(Icons.chevron_right),onTap:(){
         try{
           final materials=MaterialLibrary.fromEssays(lib);
-          Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialBrowser(library:materials,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay))))));
+          Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialBrowser(library:materials,study:study,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay))))));
         }on FormatException{
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('素材库校验失败，范文仍可阅读')));
         }
@@ -46,11 +67,39 @@ class _EssayPageState extends State<EssayPage>{
     ]);
   }));
 }
-class EssayReader extends StatelessWidget {
+class EssayReader extends StatefulWidget {
   const EssayReader({super.key,required this.store,required this.essay});
   final PoetryStore store;
   final StudyEssay essay;
+  @override State<EssayReader> createState()=>_EssayReaderState();
+}
+class _EssayReaderState extends State<EssayReader>{
+  StudyEssay get essay=>widget.essay;
+  PoetryStore get store=>widget.store;
+  WritingStudyStore get study=>WritingStudyStore(store.db);
+  late final paragraphs=essay.body.split('\n\n');
+  late final anchors=List.generate(paragraphs.length,(_)=>GlobalKey());
+  int? position;
+  bool saving=false;
+  @override void initState(){super.initState();loadPosition();}
+  Future<void> loadPosition()async{
+    try{final r=await study.get('progress',essay.id);if(mounted)setState(()=>position=r==null?null:int.tryParse(r['content'] as String));}catch(_){if(mounted)notify('阅读书签读取失败');}
+  }
+  void notify(String message){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
+  Future<void> savePosition(int i)async{
+    if(saving)return;setState(()=>saving=true);
+    try{await study.save('progress',essay.id,essay.title,content:i.toString());if(mounted){setState(()=>position=i);notify('已保存阅读书签');}}
+    catch(_){if(mounted)notify('书签保存失败');}finally{if(mounted)setState(()=>saving=false);}
+  }
+  Future<void> saveExcerpt(String text)async{
+    try{final old=await study.get('excerpt',essay.id,text);if(old==null)await study.save('excerpt',essay.id,essay.title,content:text);if(mounted)notify(old==null?'已摘抄到学习本':'这段已收藏');}catch(_){if(mounted)notify('摘抄保存失败');}
+  }
+  Future<void> note()async{
+    try{final old=await study.get('note',essay.id);if(!mounted)return;final value=await editWritingNote(context,old?['note'] as String? ?? '');if(value==null||!mounted)return;if(value.isEmpty){notify('请输入笔记，删除请在学习本操作');return;}await study.save('note',essay.id,essay.title,note:value);if(mounted)notify('笔记已保存');}catch(_){if(mounted)notify('笔记保存失败');}
+  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(essay.genre),actions:[
+    WritingFavoriteButton(study:study,kind:'essay',target:essay.id,title:essay.title),
+    IconButton(tooltip:'个人笔记',icon:const Icon(Icons.edit_note),onPressed:note),
     IconButton(tooltip:'复制范文正文',icon:const Icon(Icons.copy),onPressed:()async{
       await Clipboard.setData(ClipboardData(text:essay.title+'\n\n'+essay.body));
       if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制学习范文正文')));
@@ -61,7 +110,18 @@ class EssayReader extends StatelessWidget {
     const SizedBox(height:16),
     Text('写作立意',style:Theme.of(context).textTheme.titleLarge),Text(essay.thesis),
     const Divider(),
-    for(final paragraph in essay.body.split('\n\n'))Padding(padding:const EdgeInsets.only(bottom:16),child:SelectableText('　　'+paragraph,style:const TextStyle(fontSize:18,height:1.85))),
+    if(position!=null)TextButton.icon(onPressed:(){
+      final i=position!.clamp(0,paragraphs.length-1).toInt();
+      final target=anchors[i].currentContext;
+      if(target!=null)Scrollable.ensureVisible(target,duration:const Duration(milliseconds:300));
+    },icon:const Icon(Icons.bookmark),label:Text('继续阅读 · 第 '+(position!+1).toString()+' 段')),
+    for(var i=0;i<paragraphs.length;i++)Padding(key:anchors[i],padding:const EdgeInsets.only(bottom:16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      SelectableText('　　'+paragraphs[i],style:const TextStyle(fontSize:18,height:1.85)),
+      Wrap(alignment:WrapAlignment.end,children:[
+        TextButton(onPressed:()=>saveExcerpt(paragraphs[i]),child:const Text('摘抄本段')),
+        TextButton(onPressed:saving?null:()=>savePosition(i),child:Text(position==i?'已标记此处':'标记读到这里')),
+      ]),
+    ])),
     const Divider(),
     Text('引经据典 · 如何运用',style:Theme.of(context).textTheme.titleLarge),
     for(final r in essay.refs)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

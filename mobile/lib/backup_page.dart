@@ -16,7 +16,7 @@ class _BackupPageState extends State<BackupPage>{
     if(busy)return;
     final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:Text(restore?'合并恢复个人资料？':'导出个人资料？'),
-      content:Text(restore?'只导入自己信任的备份。恢复会合并收藏、日记和赏析，保留现有同ID记录。':'备份包含私人日记、收藏与AI赏析，JSON为未加密明文，请妥善保管。不会包含API Key或完整诗词库。'),
+      content:Text(restore?'只导入自己信任的备份。恢复会合并收藏、日记、赏析及作文学习记录，保留现有同ID记录。':'备份包含私人日记、收藏、作文笔记与AI赏析，JSON为未加密明文，请妥善保管。不会包含API Key或完整诗词库。'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('取消')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('确认'))]));
     if(yes!=true||!mounted||busy)return;
     setState(()=>busy=true);
@@ -27,7 +27,7 @@ class _BackupPageState extends State<BackupPage>{
         final path=selected.files.single.path;
         if(path==null)throw const FormatException('无法读取备份');
         final count=await restorePersonal(widget.store,path);
-        if(mounted)setState(()=>status='恢复完成：新增全诗收藏 ${count['favorites']}，名句收藏 ${count['excerpt_favorites']}，日记 ${count['journal']}，赏析版本 ${count['ai_notes']}。');
+        if(mounted)setState(()=>status='恢复完成：新增全诗收藏 ${count['favorites']}，名句收藏 ${count['excerpt_favorites']}，日记 ${count['journal']}，赏析版本 ${count['ai_notes']}，作文学习记录 ${count['writing_study']}。');
       }else{
         final data=await exportPersonal(widget.store);
         final file=await FilePicker.platform.saveFile(dialogTitle:'导出个人备份',fileName:'poetryatlas-personal.json',type:FileType.custom,allowedExtensions:['json'],bytes:Uint8List.fromList(data));
@@ -39,7 +39,7 @@ class _BackupPageState extends State<BackupPage>{
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('备份与恢复')),body:ListView(padding:const EdgeInsets.all(20),children:[
     const Text('个人资料本地备份',style:TextStyle(fontSize:24)),
     const SizedBox(height:12),
-    const Text('备份包含收藏、相关原诗、日记和已生成的赏析。不包含API Key、接口配置或整个诗库。最大50 MiB。'),
+    const Text('备份包含收藏、相关原诗、日记、作文学习记录和已生成的赏析。不包含API Key、接口配置或整个诗库。最大50 MiB。'),
     const SizedBox(height:12),
     const Text('注意：备份文件未加密，可能包含私人信息。请保存到安全位置，不要上传至公开仓库。'),
     FilledButton.icon(onPressed:busy?null:()=>run(false),icon:const Icon(Icons.download),label:const Text('导出个人备份')),

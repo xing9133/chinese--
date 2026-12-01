@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'essay_library.dart';
 import 'material_library.dart';
+import 'writing_study.dart';
+import 'writing_widgets.dart';
 
 typedef OpenRelatedEssay=void Function(BuildContext context,StudyEssay essay);
 
 class MaterialBrowser extends StatefulWidget {
-  const MaterialBrowser({super.key,required this.library,required this.openEssay});
+  const MaterialBrowser({super.key,required this.library,required this.openEssay,this.study});
   final MaterialLibrary library;
+  final WritingStudyStore? study;
   final OpenRelatedEssay openEssay;
   @override State<MaterialBrowser> createState()=>_MaterialBrowserState();
 }
@@ -37,22 +40,23 @@ class _MaterialBrowserState extends State<MaterialBrowser>{
       if(rows.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('没有匹配素材，可更换关键词或清除筛选。')),
       for(final card in rows)Card(child:ListTile(
         title:Text(card.source.name),subtitle:Text(card.source.kind+' · '+card.topics.join(' / ')+'\n'+card.source.source),
-        trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:card,openEssay:widget.openEssay))),
+        trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:card,openEssay:widget.openEssay,study:widget.study))),
       )),
     ]));
   }
 }
 
 class MaterialDetail extends StatelessWidget {
-  const MaterialDetail({super.key,required this.card,required this.openEssay});
+  const MaterialDetail({super.key,required this.card,required this.openEssay,this.study});
   final WritingMaterial card;
+  final WritingStudyStore? study;
   final OpenRelatedEssay openEssay;
   Future<void> copy(BuildContext context,String value)async{
     await Clipboard.setData(ClipboardData(text:value));
     if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制')));
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('素材详解')),
+    appBar:AppBar(title:const Text('素材详解'),actions:[if(study!=null)WritingFavoriteButton(study:study!,kind:'material',target:card.id,title:card.source.name)]),
     body:ListView(padding:const EdgeInsets.all(20),children:[
       Text(card.source.name,style:Theme.of(context).textTheme.headlineSmall),
       Text(card.source.kind+' · 离线学习素材'),
@@ -65,7 +69,13 @@ class MaterialDetail extends StatelessWidget {
       for(final u in card.guide.uses)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(u.topic,style:const TextStyle(fontWeight:FontWeight.bold)),
         const SizedBox(height:6),SelectableText(u.paragraph,style:const TextStyle(height:1.7)),
-        Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>copy(context,u.paragraph),icon:const Icon(Icons.copy),label:const Text('复制示例'))),
+        Wrap(alignment:WrapAlignment.end,children:[
+          TextButton.icon(onPressed:()=>copy(context,u.paragraph),icon:const Icon(Icons.copy),label:const Text('复制示例')),
+          if(study!=null)TextButton(onPressed:()async{
+            try{final old=await study!.get('excerpt',card.id,u.paragraph);if(old==null)await study!.save('excerpt',card.id,card.source.name,content:u.paragraph);if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(old==null?'已摘抄到学习本':'这段已收藏')));}
+            catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('摘抄失败')));}
+          },child:const Text('摘抄示例')),
+        ]),
       ]))),
       Text('常见误用与边界',style:Theme.of(context).textTheme.titleLarge),SelectableText(card.source.note),
       const Divider(),
