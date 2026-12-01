@@ -1,0 +1,160 @@
+{
+  "version": "RC17.1",
+  "status": "ai_editorial_pass_not_teacher_reviewed",
+  "essayCount": 30,
+  "endingRevisions": [
+    {
+      "id": "setback-argument-01",
+      "before": 1166,
+      "after": 1195
+    },
+    {
+      "id": "principle-argument-01",
+      "before": 1009,
+      "after": 1060
+    },
+    {
+      "id": "principle-narrative-01",
+      "before": 1030,
+      "after": 1025
+    },
+    {
+      "id": "principle-philosophy-01",
+      "before": 1091,
+      "after": 1081
+    },
+    {
+      "id": "unrecognized-argument-01",
+      "before": 1006,
+      "after": 1019
+    },
+    {
+      "id": "unrecognized-narrative-01",
+      "before": 1078,
+      "after": 1061
+    },
+    {
+      "id": "unrecognized-philosophy-01",
+      "before": 1030,
+      "after": 1049
+    },
+    {
+      "id": "study-argument-01",
+      "before": 1015,
+      "after": 1014
+    },
+    {
+      "id": "study-narrative-01",
+      "before": 1091,
+      "after": 1093
+    },
+    {
+      "id": "study-philosophy-01",
+      "before": 1027,
+      "after": 1017
+    },
+    {
+      "id": "duty-argument-01",
+      "before": 1074,
+      "after": 1072
+    },
+    {
+      "id": "duty-narrative-01",
+      "before": 1098,
+      "after": 1078
+    },
+    {
+      "id": "homeland-argument-01",
+      "before": 1063,
+      "after": 1075
+    },
+    {
+      "id": "homeland-narrative-01",
+      "before": 1161,
+      "after": 1140
+    },
+    {
+      "id": "homeland-philosophy-01",
+      "before": 1035,
+      "after": 1048
+    },
+    {
+      "id": "friendship-argument-01",
+      "before": 1144,
+      "after": 1112
+    },
+    {
+      "id": "friendship-narrative-01",
+      "before": 1160,
+      "after": 1163
+    },
+    {
+      "id": "friendship-philosophy-01",
+      "before": 1139,
+      "after": 1096
+    },
+    {
+      "id": "gratitude-argument-01",
+      "before": 1063,
+      "after": 1057
+    },
+    {
+      "id": "gratitude-philosophy-01",
+      "before": 1148,
+      "after": 1156
+    },
+    {
+      "id": "choice-argument-01",
+      "before": 1095,
+      "after": 1085
+    },
+    {
+      "id": "choice-narrative-01",
+      "before": 1170,
+      "after": 1164
+    },
+    {
+      "id": "choice-philosophy-01",
+      "before": 1108,
+      "after": 1105
+    },
+    {
+      "id": "present-argument-01",
+      "before": 1095,
+      "after": 1098
+    },
+    {
+      "id": "present-philosophy-01",
+      "before": 1120,
+      "after": 1048
+    }
+  ],
+  "sourceCardsUpdated": 9,
+  "factualEditsApplied": 4,
+  "phrasesBefore": {
+    "愿我们": 13,
+    "并不意味着": 12,
+    "未必": 27,
+    "不必": 25,
+    "然而": 13,
+    "当然": 16,
+    "有些": 25
+  },
+  "phrasesAfter": {
+    "愿我们": 0,
+    "并不意味着": 12,
+    "未必": 26,
+    "不必": 22,
+    "然而": 13,
+    "当然": 16,
+    "有些": 25
+  },
+  "totalHan": 32995,
+  "validationErrors": [],
+  "limitations": [
+    "只针对结尾及局部事实进行本轮修订，不是30篇全文逐篇深度重写。",
+    "诗词引用频率本轮未调整。",
+    "外部来源已查得对应原文或权威资料；不宣称每条历史解释皆无争议。",
+    "仍待独立语文教师评阅。"
+  ]
+}
