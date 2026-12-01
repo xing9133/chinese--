@@ -3,7 +3,7 @@ import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
 
 const writingColumns=['id','kind','target','title','content','note','updated_at'];
-const writingKinds=['essay','material','excerpt','progress','note'];
+const writingKinds=['essay','material','excerpt','progress','note','language','practice'];
 String writingId(String kind,String target,[String content='']) =>
   sha256.convert(utf8.encode(jsonEncode([kind,target,kind=='excerpt'?content:'']))).toString();
 
@@ -23,6 +23,8 @@ Map<String,Object?> validateWritingRow(Map<String,Object?> row){
     if(index==null||index<0||index>1000||note.isNotEmpty)throw const FormatException('阅读位置无效');
   }else if(kind=='excerpt'){
     if(content.trim().isEmpty)throw const FormatException('摘抄为空');
+  }else if(kind=='practice'){
+    if(!target.startsWith('lang-')||content.trim().isEmpty||content.length>3000||note.isNotEmpty)throw const FormatException('语言练习无效');
   }else if(kind=='note'){
     if(note.trim().isEmpty||content.isNotEmpty)throw const FormatException('笔记无效');
   }else if(content.isNotEmpty||note.isNotEmpty){
