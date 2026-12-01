@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'essay_library.dart';
+import 'material_library.dart';
+import 'material_page.dart';
 import 'seed_poems.dart';
 import 'store.dart';
 import 'excerpt_page.dart';
@@ -25,6 +27,14 @@ class _EssayPageState extends State<EssayPage>{
       Text('从背诵到表达',style:Theme.of(context).textTheme.headlineSmall),
       Text('试点：$completed / ${lib.topics.length} 个主题完成三篇 · 实际 ${lib.essays.length} 篇原创学习范文'),
       const Text('AI辅助原创示范，待高中语文教师审阅。非真实高考满分作文，不保证考试分数；请学习立意和写法，不整篇套背。离线阅读不调用API。'),
+      Card(child:ListTile(leading:const Icon(Icons.auto_stories_outlined),title:const Text('作文素材库'),subtitle:const Text('人物事例 · 历史典故 · 跨主题论证'),trailing:const Icon(Icons.chevron_right),onTap:(){
+        try{
+          final materials=MaterialLibrary.fromEssays(lib);
+          Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialBrowser(library:materials,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay))))));
+        }on FormatException{
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('素材库校验失败，范文仍可阅读')));
+        }
+      })),
       const SizedBox(height:12),
       TextFormField(initialValue:filter,onChanged:(v)=>setState(()=>filter=v.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),labelText:'搜索主题或范文标题')),
       TextButton(onPressed:()=>setState(()=>filter=''),child:const Text('显示全部试点主题')),
