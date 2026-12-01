@@ -11,11 +11,12 @@ void main(){
   setUpAll(()async{library=LanguageLibrary(await EssayLibrary.load());});
   test('all lesson ids, categories, source links and prompts are valid',(){
     library.validate();
-    expect(library.lessons.length,28);
+    expect(library.lessons.length,102);
     for(final c in languageCategories){
-      expect(library.search('',category:c).length,4);
+      expect(library.search('',category:c).length,c=='范文细读'?30:12);
     }
-    expect(library.search('陆游',category:'诗词融入').length,2);
+    expect(library.search('陆游',category:'诗词融入').length,greaterThanOrEqualTo(2));
+    expect(library.search('',category:'范文细读').map((l)=>l.essayId).toSet(),library.essays.essays.map((e)=>e.id).toSet());
     expect(library.search('量子纠缠'),isEmpty);
   });
   test('close reading uses actual essay text, not copied content',(){
