@@ -13,12 +13,12 @@ void main(){
     lib=MaterialLibrary.fromEssays(essays);
   });
   test('essay provenance is preserved and standalone sources have guidance',(){
-    expect(lib.cards.length,27);
-    expect(lib.cards.map((c)=>c.id).toSet().length,27);
-    expect(lib.cards.expand((c)=>c.guide.uses).length,65);
+    expect(lib.cards.length,46);
+    expect(lib.cards.map((c)=>c.id).toSet().length,46);
+    expect(lib.cards.expand((c)=>c.guide.uses).length,103);
     expect(lib.search(kind:'古史传说').length,1);
     expect(lib.search(kind:'当代事例').map((c)=>c.id),containsAll(['tu-youyou','blue-led']));
-    expect(lib.cards.where((c)=>c.essays.isEmpty).length,16);
+    expect(lib.cards.where((c)=>c.essays.isEmpty).length,35);
     for(final c in lib.cards){
       if(c.essays.isEmpty){expect(c.poems,isNotEmpty);}else{
         expect(c.essays.every((e)=>e.materials.any((m)=>m.name==c.source.name&&m.source==c.source.source&&m.url==c.source.url&&m.kind==c.source.kind&&m.note==c.source.note)),isTrue);
@@ -31,6 +31,9 @@ void main(){
     expect(lib.search(query:'廉颇').map((c)=>c.id),containsAll(['lian-po','lin-xiang-ru-reconcile']));
     expect(lib.search(query:'史记 廉颇',kind:'历史事例').map((c)=>c.id),containsAll(['lian-po','lin-xiang-ru-reconcile']));
     expect(lib.search(query:'庖丁',kind:'寓言典故').single.id,'pao-ding');
+    expect(lib.search(query:'数学机械化',kind:'当代事例').map((c)=>c.id),contains('wu-wen-jun-method'));
+    expect(lib.search(query:'服饰研究',kind:'近现代事例').map((c)=>c.id),contains('shen-cong-wen-costume'));
+    expect(lib.search(topic:'传承与创新').map((c)=>c.id),containsAll(['fan-jin-shi-dunhuang','wang-xuan-typesetting','wu-wen-jun-method']));
     expect(lib.search(topic:'坚持初心').map((c)=>c.id),containsAll(['sima-qian','tao-yuan-ming']));
     expect(lib.search(query:'青蒿素',kind:'古史传说'),isEmpty);
     expect(lib.search(query:'不存在的关键词'),isEmpty);
