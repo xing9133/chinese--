@@ -11,6 +11,8 @@ import 'writing_widgets.dart';
 import 'poetry_transfer_page.dart';
 import 'writing_plan_page.dart';
 import 'writing_draft_page.dart';
+import 'language_training.dart';
+import 'language_training_page.dart';
 
 class EssayPage extends StatefulWidget {
   const EssayPage({super.key,required this.store,this.initialTopic});
@@ -33,10 +35,28 @@ class _EssayPageState extends State<EssayPage>{
       Text('从背诵到表达',style:Theme.of(context).textTheme.headlineSmall),
       Text('试点：$completed / ${lib.topics.length} 个主题完成三篇 · 实际 ${lib.essays.length} 篇原创学习范文'),
       const Text('AI辅助原创示范，待高中语文教师审阅。非真实高考满分作文，不保证考试分数；请学习立意和写法，不整篇套背。离线阅读不调用API。'),
+      Card(child:ListTile(leading:const Icon(Icons.auto_stories),title:const Text('作文语言积累与仿写'),subtitle:const Text('开篇 · 结尾 · 段落 · 诗词化用 · 修改训练'),trailing:const Icon(Icons.chevron_right),onTap:(){
+        try{
+          final language=LanguageLibrary(lib)..validate();
+          Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LanguageTrainingPage(library:language,store:widget.store,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay))))));
+        }on FormatException{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('语言训练内容校验失败，其他作文功能仍可使用')));}
+      })),
       Card(child:ListTile(leading:const Icon(Icons.rate_review_outlined),title:const Text('我的作文与智能批改'),subtitle:const Text('草稿 · 逐段反馈 · 引用核查 · 历史版本'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftHome(store:widget.store))))),
       Card(child:ListTile(leading:const Icon(Icons.edit_document),title:const Text('作文审题与立意'),subtitle:const Text('审题 · 确认立意 · 诗词事例组合 · 写作提纲'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingPlanPage(library:lib,store:widget.store,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay)))))))),
       Card(child:ListTile(leading:const Icon(Icons.manage_search),title:const Text('作文寻诗 · 一诗多用'),subtitle:const Text('输入题目 · 跨主题迁移 · 避免生搬硬套'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryTransferPage(library:lib,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay)))))))),
       Card(child:ListTile(leading:const Icon(Icons.bookmarks_outlined),title:const Text('我的作文学习本'),subtitle:const Text('收藏 · 阅读书签 · 摘抄 · 笔记'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingNotebook(study:study,openItem:(ctx,kind,target)async{
+        if(target.startsWith('lang-')){
+          try{
+            final language=LanguageLibrary(lib)..validate();
+            for(final lesson in language.lessons){
+              if(lesson.id==target){
+                await Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>LanguageLessonPage(library:language,lesson:lesson,store:widget.store,openEssay:(c,e)=>Navigator.push(c,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e))))));
+                return true;
+              }
+            }
+          }on FormatException{return false;}
+          return false;
+        }
         for(final e in lib.essays){
           if(e.id==target){
             await Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)));
