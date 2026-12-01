@@ -26,7 +26,7 @@ class EssayLibrary {
   final List<String> topics;
   final List<StudyEssay> essays;
   static const asset='assets/essays_pilot.json';
-  static const additionalAssets=['assets/essays_rc16_2a.json','assets/essays_rc16_2b.json','assets/essays_rc16_4.json','assets/essays_rc16_5.json','assets/essays_rc16_6.json','assets/essays_rc16_7.json'];
+  static const additionalAssets=['assets/essays_rc16_2a.json','assets/essays_rc16_2b.json','assets/essays_rc16_4.json','assets/essays_rc16_5.json','assets/essays_rc16_6.json','assets/essays_rc16_7.json','assets/essays_rc16_8.json'];
   static const genres=['议论性散文','叙事抒情散文','文化哲思散文'];
   List<StudyEssay> forTopic(String topic)=>essays.where((e)=>e.topic==topic).toList();
   static Future<EssayLibrary> load()async{
