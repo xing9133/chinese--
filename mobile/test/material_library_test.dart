@@ -45,7 +45,7 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.text('素材详解'),findsOneWidget);
     final related=find.text('被看见之前');
-    await tester.scrollUntilVisible(related,300,scrollable:find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(related,300,scrollable:find.descendant(of:find.byType(ListView),matching:find.byType(Scrollable)).first);
     await tester.tap(related);
     expect(opened,'unrecognized-philosophy-01');
   });
