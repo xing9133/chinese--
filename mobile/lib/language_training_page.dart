@@ -124,7 +124,7 @@ class _LanguageLessonPageState extends State<LanguageLessonPage>{
       FilledButton.icon(onPressed:busy||loadFailed||answer.text.trim().isEmpty?null:save,icon:const Icon(Icons.save),label:const Text('保存本次练习')),
       if(busy)const LinearProgressIndicator(),
       if(status.isNotEmpty)Text(status),
-      OutlinedButton.icon(onPressed:busy||answer.text.trim().isEmpty?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftEditor(store:widget.store,initialPrompt:l.task,initialTitle:l.title,initialBody:answer.text.trim(),initialIsExercise:true))),icon:const Icon(Icons.edit),label:const Text('带入作文编辑器继续练习')),
+      OutlinedButton.icon(onPressed:busy||answer.text.trim().isEmpty?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftEditor(store:widget.store,initialPrompt:l.task,initialTitle:l.title,initialBody:answer.text.trim()))),icon:const Icon(Icons.edit),label:const Text('带入作文编辑器继续练习')),
       const Text('短段练习与整篇作文评分不同。转入编辑器后可以扩写成完整作文再请求AI批改。'),
     ])));
   }
