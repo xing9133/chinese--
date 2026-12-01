@@ -6,6 +6,8 @@ import 'journal_page.dart';
 import 'card_page.dart';
 import 'recitation.dart';
 import 'store.dart';
+import 'poetry_transfer.dart';
+import 'poetry_transfer_page.dart';
 
 class ExcerptPage extends StatefulWidget {
   const ExcerptPage({super.key,required this.store,required this.id,required this.title,required this.author,required this.dynasty,required this.quote,
@@ -72,6 +74,7 @@ class _ExcerptPageState extends State<ExcerptPage>{
       ]))),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JournalEditor(store:widget.store,poem:poem))),icon:const Icon(Icons.edit_note),label:const Text('写入诗词日记')),
       OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryCardPage(store:widget.store,poem:poem))),icon:const Icon(Icons.image_outlined),label:const Text('制作诗词卡片')),
+      if(transferGuides.containsKey(widget.id))OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryTransferPage(initialId:widget.id))),icon:const Icon(Icons.auto_stories_outlined),label:const Text('作文运用与跨主题迁移')),
       RecitationPanel(text:widget.quote),
       NotesPanel(store:widget.store,cacheKey:key,poem:poem),
     ]));
