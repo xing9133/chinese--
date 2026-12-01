@@ -4,6 +4,8 @@ import 'seed_poems.dart';
 
 part 'language_training_expansion.dart';
 part 'language_close_reading.dart';
+part 'language_training_expansion_b1.dart';
+part 'language_training_expansion_b2.dart';
 
 const languageCategories=['开篇训练','结尾训练','段落表达','诗词融入','专项仿写','修改训练','范文细读'];
 class LanguageLesson {
@@ -156,4 +158,6 @@ const languageLessons=<LanguageLesson>[
   LanguageLesson('lang-read-bamboo','范文细读','由观察引出议论','坚持初心','','竹梢、叶声、地下根须形成从可见到不可见的观察过程，为后文讨论所守之物作铺垫。','选择自己熟悉的植物或物件，写一段观察，并自然引出一个观点。',['观察真实具体','观点源于所写对象','不强行赋予所有细节象征'],essayId:'principle-philosophy-01',paragraph:0),
   ...expandedLanguageLessons,
   ...expandedCloseReadings,
+  ...secondLanguageLessonsA,
+  ...secondLanguageLessonsB,
 ];
