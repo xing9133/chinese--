@@ -29,6 +29,9 @@ void main(){
   });
   test('multi-case examples reference real cards and have distinct paragraphs',(){
     expect(lib.syntheses.length,30);
+    expect(lib.searchSyntheses(topic:'诚信').map((s)=>s.id),contains('synth-trust'));
+    expect(lib.searchSyntheses(query:'陶渊明 沈从文',topic:'人生选择').single.id,'synth-choice');
+    expect(lib.searchSyntheses(query:'不存在的组合关键词'),isEmpty);
     final ids=lib.cards.map((c)=>c.id).toSet();
     expect(lib.syntheses.every((s)=>s.materialIds.length>=2&&s.materialIds.length<=3&&s.materialIds.every(ids.contains)&&s.technique.isNotEmpty),isTrue);
     final paragraphs=[...lib.cards.expand((c)=>c.guide.uses.map((u)=>u.paragraph)),...lib.syntheses.map((s)=>s.paragraph)];
