@@ -26,6 +26,7 @@ class _MaterialBrowserState extends State<MaterialBrowser>{
       Text('离线素材 '+lib.cards.length.toString()+' 组 · '+lib.topics.length.toString()+' 个可迁移主题'),
       const Text('史实摘要与出处、原创运用示例、误用提醒及关联范文。示例待教师评阅；传说与史实应区分。'),
       const SizedBox(height:12),
+      Card(child:ListTile(leading:const Icon(Icons.format_quote),title:const Text('多人物排比论证'),subtitle:Text('专题组合 '+lib.syntheses.length.toString()+' 组 · 学习如何将多则事例写成完整论证'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialSynthesisPage(library:lib,openEssay:widget.openEssay,study:widget.study))))),
       TextField(controller:query,onChanged:(_)=>setState((){}),decoration:InputDecoration(
         prefixIcon:const Icon(Icons.search),labelText:'搜索人物、典故、主题或出处',
         suffixIcon:IconButton(tooltip:'清空搜索',icon:const Icon(Icons.clear),onPressed:()=>setState(query.clear)))),
@@ -93,4 +94,32 @@ class MaterialDetail extends StatelessWidget {
       for(final essay in card.essays)ListTile(title:Text(essay.title),subtitle:Text(essay.topic+' · '+essay.genre),trailing:const Icon(Icons.chevron_right),onTap:()=>openEssay(context,essay)),
     ]),
   );
+}
+
+class MaterialSynthesisPage extends StatelessWidget{
+  const MaterialSynthesisPage({super.key,required this.library,required this.openEssay,this.study});
+  final MaterialLibrary library;
+  final OpenRelatedEssay openEssay;
+  final WritingStudyStore? study;
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('多人物排比论证')),
+    body:ListView(padding:const EdgeInsets.all(16),children:[
+      const Text('从共同论点出发，选择相互补充的事例；以排比铺展论据，以分析收束观点。不必在每段强行凑齐三个名人。以下为原创示范，待教师评阅。'),
+      for(final s in library.syntheses)Card(child:ExpansionTile(
+        title:Text(s.title),subtitle:Text(s.topic+' · '+s.materialIds.length.toString()+' 组事例'),
+        children:[Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          SelectableText(s.paragraph,style:const TextStyle(fontSize:17,height:1.8)),
+          const Divider(),
+          Text('写法拆解',style:Theme.of(context).textTheme.titleMedium),Text(s.technique),
+          TextButton.icon(icon:const Icon(Icons.copy),label:const Text('复制论证段落'),onPressed:()async{
+            await Clipboard.setData(ClipboardData(text:s.paragraph));
+            if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制')));
+          }),
+          Text('查看各事例与出处',style:Theme.of(context).textTheme.titleMedium),
+          for(final id in s.materialIds)
+            ListTile(title:Text(library.cards.firstWhere((c)=>c.id==id).source.name),trailing:const Icon(Icons.chevron_right),
+              onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:library.cards.firstWhere((c)=>c.id==id),openEssay:openEssay,study:study)))),
+        ]))],
+      )),
+    ]));
 }
