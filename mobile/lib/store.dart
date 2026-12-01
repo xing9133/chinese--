@@ -6,6 +6,7 @@ import 'seed_poems.dart';
 import 'upstream_corpus.dart';
 import 'poem_editions.dart';
 import 'writing_study.dart';
+import 'writing_drafts.dart';
 
 class PoetryStore {
   PoetryStore(this.db);
@@ -36,6 +37,7 @@ class PoetryStore {
       });
     await db.execute('CREATE INDEX IF NOT EXISTS source_author_title ON source(author,title)');
     await WritingStudyStore.create(db);
+    await DraftStore.create(db);
     final store=PoetryStore(db);
     await store.installSeed();
     return store;
