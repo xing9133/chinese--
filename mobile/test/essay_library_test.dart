@@ -34,6 +34,18 @@ void main(){
       expect(e.exercise,isNotEmpty);
     }
   });
+  test('RC18.4 rewritten essays preserve ids, poem links and source-backed arguments',(){
+    final lib=EssayLibrary.parse(raw,catalog);
+    final revised=lib.essays.where((e)=>e.topic=='遭遇挫折'||e.topic=='坚持初心').toList();
+    expect(revised.length,6);
+    expect(revised.every((e)=>e.hanCount>1000),isTrue);
+    expect(revised.expand((e)=>e.refs).length,13);
+    expect(revised.singleWhere((e)=>e.id=='principle-argument-01').materials.map((m)=>m.name),containsAll(['宋濂求学经历','屠呦呦与青蒿素研究']));
+    expect(revised.singleWhere((e)=>e.id=='principle-philosophy-01').materials.single.name,'陶渊明辞彭泽令');
+    expect(revised.singleWhere((e)=>e.id=='setback-narrative-01').body,endsWith('小姑娘还想听下一个故事。我翻过一页，继续读了下去。'));
+    expect(revised.singleWhere((e)=>e.id=='principle-narrative-01').body,endsWith('听着最后那一点余音自然消失。'));
+    expect(lib.essays.expand((e)=>e.materials.map((m)=>m.name)).toSet().length,11);
+  });
   test('bundled loader merges the nine offline essay packs',()async{
     final lib=await EssayLibrary.load();
     expect(lib.essays.length,30);
