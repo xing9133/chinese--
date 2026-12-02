@@ -4,6 +4,8 @@ import 'seed_poems.dart';
 
 part 'poetry_transfer_expansion.dart';
 part 'poetry_transfer_forms.dart';
+part 'poetry_transfer_expansion_b.dart';
+part 'poetry_transfer_ensembles.dart';
 
 class TransferUse {
   const TransferUse(this.topic,this.aliases,this.bridge,this.example,this.caution,{this.direct=false});
@@ -34,11 +36,12 @@ class TransferLibrary {
   TransferLibrary._(this.cards,this.essayLibrary);
   final List<TransferCard> cards;
   final EssayLibrary essayLibrary;
+  List<TransferEnsemble> ensemblesFor(String id,String topic)=>transferEnsembles.where((e)=>e.topic==topic&&e.poemIds.contains(id)).toList();
   List<TransferForm> formsFor(String id,String topic)=>transferForms.where((f)=>f.poemId==id&&f.topic==topic).toList();
   List<String> get topics=>cards.expand((c)=>c.guide.uses.map((u)=>u.topic)).toSet().toList()..sort();
   static TransferLibrary fromEssays(EssayLibrary library){
     final cards=<TransferCard>[];
-    for(final entry in {...transferGuides,...expandedTransferGuides}.entries){
+    for(final entry in {...transferGuides,...expandedTransferGuides,...secondTransferGuides}.entries){
       if(entry.value.context.trim().isEmpty||entry.value.uses.length<2||entry.value.uses.map((u)=>u.topic).toSet().length!=entry.value.uses.length||entry.value.uses.any((u)=>[u.topic,u.bridge,u.example,u.caution].any((s)=>s.trim().isEmpty)))throw FormatException('迁移指导无效：'+entry.key);
       final source=baseClassics[entry.key];
       if(source==null)throw FormatException('未知摘句：${entry.key}');
@@ -47,7 +50,7 @@ class TransferLibrary {
       final essays=library.essays.where((e)=>e.refs.any((r)=>r.id==entry.key)).toList();
       cards.add(TransferCard(entry.key,source,originals.first.content,entry.value,List.unmodifiable(essays)));
     }
-    if(transferGuides.keys.any(expandedTransferGuides.containsKey))throw const FormatException('重复诗词指导ID');
+    if(cards.length!=transferGuides.length+expandedTransferGuides.length+secondTransferGuides.length)throw const FormatException('重复诗词指导ID');
     final byId={for(final c in cards)c.id:c};
     final ids=<String>{};
     for(final f in transferForms){
@@ -55,6 +58,16 @@ class TransferLibrary {
         !['诗词开篇','诗词结尾','诗意化用','诗词人物论证'].contains(f.kind)||
         f.text.trim().isEmpty||f.technique.trim().isEmpty||
         (f.kind=='诗词人物论证')!=f.materialId.isNotEmpty)throw FormatException('写法示范无效：'+f.id);
+    }
+    final ensembleIds=<String>{};
+    for(final e in transferEnsembles){
+      if(!ensembleIds.add(e.id)||e.poemIds.length<2||e.poemIds.length>3||
+        e.poemIds.toSet().length!=e.poemIds.length||
+        e.poemIds.any((id)=>byId[id]?.guide.uses.any((u)=>u.topic==e.topic)!=true)||
+        e.materialIds.toSet().length!=e.materialIds.length||
+        [e.title,e.topic,e.text,e.technique].any((s)=>s.trim().isEmpty)){
+        throw FormatException('组合诗词指导无效：'+e.id);
+      }
     }
     return TransferLibrary._(List.unmodifiable(cards),library);
   }
@@ -76,6 +89,7 @@ class TransferLibrary {
             if(a!=u.topic&&normalize(a).length>=2&&q.contains(normalize(a))){score+=4;hits.add(a);}
           }
           if(q==normalize(c.source.quote)||q==normalize(c.source.title)||q==normalize(c.source.author)){score+=8;hits.add('原句或出处');}
+          else if(q.length>=4&&normalize(c.source.quote).contains(q)){score+=8;hits.add('摘句片段');}
           if(hits.isEmpty)continue;
         }
         if(u.direct)score+=1;
