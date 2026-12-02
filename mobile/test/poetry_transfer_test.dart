@@ -5,8 +5,9 @@ import 'package:poetry_atlas/poetry_transfer.dart';
 void main(){
   final lib=TransferLibrary.fromEssays(const EssayLibrary([],[]));
   test('all guided excerpts match source, contain multiple distinct uses',(){
-    expect(lib.cards.length,35);
-    expect(lib.cards.expand((c)=>c.guide.uses).length,72);
+    expect(lib.cards.length,61);
+    expect(lib.cards.expand((c)=>c.guide.uses).length,124);
+    expect(lib.topics.length,35);
     expect(lib.cards.map((c)=>c.id).toSet().length,lib.cards.length);
     for(final c in lib.cards){
       expect(c.original,contains(c.source.quote));
@@ -35,6 +36,28 @@ void main(){
     expect(lib.formsFor('not-found','诚信'),isEmpty);
     expect(lib.search('',topic:'终身学习').map((m)=>m.card.id),containsAll(['guicui','fuchun']));
     expect(lib.search('',topic:'科学精神').map((m)=>m.card.id),contains('moshi'));
+  });
+  test('multi-poem ensembles link to valid distinct excerpts with a shared topic',(){
+    expect(transferEnsembles.length,8);
+    expect(transferEnsembles.map((e)=>e.id).toSet().length,8);
+    expect(transferEnsembles.expand((e)=>e.poemIds).length,23);
+    expect(transferEnsembles.expand((e)=>e.materialIds).length,10);
+    for(final e in transferEnsembles){
+      expect(e.poemIds.toSet().length,e.poemIds.length);
+      for(final id in e.poemIds){
+        final c=lib.cards.singleWhere((c)=>c.id==id);
+        expect(c.guide.uses.any((u)=>u.topic==e.topic),isTrue);
+        expect(lib.ensemblesFor(id,e.topic),contains(e));
+      }
+    }
+    expect(lib.ensemblesFor('youshan','亲情'),isEmpty);
+    final texts=[...lib.cards.expand((c)=>c.guide.uses.map((u)=>u.example)),...transferForms.map((f)=>f.text),...transferEnsembles.map((e)=>e.text)];
+    expect(texts.toSet().length,144);
+  });
+  test('partial quote search identifies the original excerpt',(){
+    final hits=lib.search('霜叶红于二月花');
+    expect(hits.first.card.id,'shanhang');
+    expect(hits.first.matched,contains('摘句片段'));
   });
   test('all ten original essay topics have curated guides',(){
     expect(lib.topics,containsAll(['遭遇挫折','坚持初心','怀才不遇','勤奋学习','责任担当','家国情怀','友情','感恩','人生选择','珍惜当下']));
