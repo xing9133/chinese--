@@ -25,6 +25,6 @@ const expandedCloseReadings=<LanguageLesson>[
   LanguageLesson('lang-read-present-argument','范文细读','比较两个人对同一景象的观察','珍惜当下','','卷帘人与词人对花事变化的不同判断，让时间流逝具体可见。','写一个自己曾忽略的细微变化，并解释它为何值得留意。',['观察对象明确','不把变化强行写成悲剧'],essayId:'present-argument-01',paragraph:0),
   LanguageLesson('lang-read-present-narrative','范文细读','用对话中的注意力差异起笔','珍惜当下','','祖母关心回家与月饼，叙述者只顾数学题；锅铲声强化两端不同的生活场景。','写一段忙碌中与家人通话的开篇，表现双方关注点。',['对话有各自目的','不提前指责人物'],essayId:'present-narrative-01',paragraph:0),
   LanguageLesson('lang-read-present-philosophy','范文细读','用阅读之外的生活收束','珍惜当下','','茶凉、车铃与邻灯让词中的相逢与现实傍晚相连，最后停在听风的行动。','给一篇关于时间的文章写一个安静的生活场景结尾。',['动作自然','不重复抽象道理'],essayId:'present-philosophy-01',paragraph:-1),
-  LanguageLesson('lang-read-setback-philosophy','范文细读','利用山路的空间变化','遭遇挫折','','远山、走近和回首构成动态观察，随后引出眼前答案有限的联想。','从一段实际走过的路写起，描写视角变化。',['观察顺序清楚','联想由景物引出'],essayId:'setback-philosophy-01',paragraph:0),
-  LanguageLesson('lang-read-principle-argument','范文细读','以新的形象回应不变的价值','坚持初心','','竹的姿态变化与握笔者仍认真工作形成对照，使初心成为行为而非姿势。','写一个外在形式改变但价值仍被坚持的结尾。',['区分形式与价值','以行动支撑观点'],essayId:'principle-argument-01',paragraph:-1),
+  LanguageLesson('lang-read-setback-philosophy','范文细读','在行走中改变观察角度','遭遇挫折','','开篇从远望、走近到回望，描写视角移动造成的景物变化，最后用行人的位置与眼中的天地收束，引出后文对挫折和判断的思考。','写一段实际走过的路，按观察位置的变化组织景物，再提出自然联想。',['观察顺序清楚','联想由景物引出'],essayId:'setback-philosophy-01',paragraph:0),
+  LanguageLesson('lang-read-principle-argument','范文细读','以竹梅与画笔回扣初心','坚持初心','','末段由竹的新枝、梅的花期写到身份与道路的改变，再以坚定与求新的对偶收束，最后落回多年后认真画完一笔的具体行动。','写一个兼具坚守与改变的结尾，先照应开篇意象，再落到一件真实可做的事。',['区分形式与价值','以行动支撑观点'],essayId:'principle-argument-01',paragraph:-1),
 ];
