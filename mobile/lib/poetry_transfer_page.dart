@@ -37,6 +37,15 @@ class _PoetryTransferPageState extends State<PoetryTransferPage>{
       TextButton(onPressed:()=>setState((){controller.clear();query='';topic='';}),child:const Text('清空筛选')),
       Text('按立意浏览 · ${lib.topics.length} 个指导主题'),
       Wrap(spacing:8,children:[for(final t in lib.topics)ChoiceChip(label:Text(t),selected:topic==t,onSelected:(v)=>setState((){topic=v?t:'';query='';controller.clear();}))]),
+      if(browse)ExpansionTile(
+        title:Text('多诗组合论证 · ${transferEnsembles.length} 组'),
+        subtitle:const Text('同一立意下比较诗句、串联人物事例'),
+        children:[for(final e in transferEnsembles)ListTile(
+          title:Text(e.title),subtitle:Text(e.topic+' · '+e.poemIds.length.toString()+' 句名句'),
+          trailing:const Icon(Icons.chevron_right),
+          onTap:()=>openCard(lib,lib.cards.firstWhere((c)=>c.id==e.poemIds.first),topic:e.topic),
+        )],
+      ),
       if(current.isNotEmpty&&browse)Card(child:ListTile(title:const Text('当前摘句的写作指导'),subtitle:Text(current.first.source.quote),onTap:()=>openCard(lib,current.first))),
       if(widget.initialId.isNotEmpty&&current.isEmpty&&browse)const Text('当前摘句尚无迁移指导，可浏览其他名句。'),
       const Divider(),
@@ -73,6 +82,7 @@ class _TransferDetailState extends State<TransferDetail>{
     final related=widget.library.related(card,use.topic);
     final contrast=transferContrasts[card.id+'|'+use.topic];
     final forms=widget.library.formsFor(card.id,use.topic);
+    final ensembles=widget.library.ensemblesFor(card.id,use.topic);
     return Scaffold(appBar:AppBar(title:const Text('一诗多用 · 迁移指导')),body:ListView(padding:const EdgeInsets.all(20),children:[
       SelectableText(card.source.quote,style:Theme.of(context).textTheme.headlineSmall),
       Text('${card.source.dynasty} · ${card.source.author}《${card.source.title}》'),
@@ -98,6 +108,23 @@ class _TransferDetailState extends State<TransferDetail>{
           Text('写法拆解：'+f.technique),
           TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:f.text)),icon:const Icon(Icons.copy),label:const Text('复制写法示范')),
           if(f.materialId.isNotEmpty)TextButton.icon(onPressed:()=>openMaterial(f.materialId),icon:const Icon(Icons.menu_book),label:const Text('查看人物事迹及出处')),
+        ]))),
+      ],
+      if(ensembles.isNotEmpty)...[
+        Text('多诗组合论证',style:Theme.of(context).textTheme.titleLarge),
+        for(final e in ensembles)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(e.title,style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:8),
+          SelectableText(e.text,style:const TextStyle(height:1.8,fontSize:17)),
+          Text('写法拆解：'+e.technique),
+          TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:e.text)),icon:const Icon(Icons.copy),label:const Text('复制组合段落')),
+          for(final id in e.poemIds.where((id)=>id!=card.id))ListTile(
+            title:Text(widget.library.cards.firstWhere((c)=>c.id==id).source.quote),
+            subtitle:const Text('查看同主题名句及原文'),
+            trailing:const Icon(Icons.chevron_right),
+            onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>TransferDetail(library:widget.library,card:widget.library.cards.firstWhere((c)=>c.id==id),initialTopic:e.topic,openEssay:widget.openEssay))),
+          ),
+          for(final id in e.materialIds)TextButton.icon(onPressed:()=>openMaterial(id),icon:const Icon(Icons.menu_book),label:Text(id=='sima-qian'?'司马迁':id=='nan-ren-dong-fast'?'南仁东':id=='tu-youyou'?'屠呦呦':id=='saihanba-forest'?'塞罕坝建设者':id=='song-lian'?'宋濂':id=='hua-luo-geng-applied'?'华罗庚':id=='zou-ji-advice'?'邹忌':id=='shen-kuo-bitan'?'沈括':id=='yu-yi-teaching'?'于漪':id=='zhang-gui-mei-school'?'张桂梅':'查看相关素材')),
         ]))),
       ],
       Text('避免生搬硬套',style:TextStyle(color:Theme.of(context).colorScheme.error,fontWeight:FontWeight.bold)),Text(use.caution),
