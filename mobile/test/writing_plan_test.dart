@@ -44,6 +44,12 @@ void main(){
     expect(rows.single.topic,'坚持与变通');
     expect(()=>parseWritingAngles('not json',prompt,{}),throwsFormatException);
   });
+  test('poetry-person writing examples link to existing source cards',(){
+    final linked=transferForms.where((f)=>f.materialId.isNotEmpty);
+    expect(linked.length,3);
+    final ids=lib.materials!.cards.map((c)=>c.id).toSet();
+    expect(linked.every((f)=>ids.contains(f.materialId)),isTrue);
+  });
   test('material validation failure can degrade independently',(){
     final partial=WritingPlanLibrary(lib.essays,lib.poems,null);
     expect(partial.materialMatches('坚持与变通'),isEmpty);
