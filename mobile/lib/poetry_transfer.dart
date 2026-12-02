@@ -2,6 +2,9 @@ import 'essay_library.dart';
 import 'scenes.dart';
 import 'seed_poems.dart';
 
+part 'poetry_transfer_expansion.dart';
+part 'poetry_transfer_forms.dart';
+
 class TransferUse {
   const TransferUse(this.topic,this.aliases,this.bridge,this.example,this.caution,{this.direct=false});
   final String topic,bridge,example,caution;
@@ -28,12 +31,15 @@ class TransferMatch {
   final List<String> matched;
 }
 class TransferLibrary {
-  TransferLibrary._(this.cards);
+  TransferLibrary._(this.cards,this.essayLibrary);
   final List<TransferCard> cards;
+  final EssayLibrary essayLibrary;
+  List<TransferForm> formsFor(String id,String topic)=>transferForms.where((f)=>f.poemId==id&&f.topic==topic).toList();
   List<String> get topics=>cards.expand((c)=>c.guide.uses.map((u)=>u.topic)).toSet().toList()..sort();
   static TransferLibrary fromEssays(EssayLibrary library){
     final cards=<TransferCard>[];
-    for(final entry in transferGuides.entries){
+    for(final entry in {...transferGuides,...expandedTransferGuides}.entries){
+      if(entry.value.context.trim().isEmpty||entry.value.uses.length<2||entry.value.uses.map((u)=>u.topic).toSet().length!=entry.value.uses.length||entry.value.uses.any((u)=>[u.topic,u.bridge,u.example,u.caution].any((s)=>s.trim().isEmpty)))throw FormatException('迁移指导无效：'+entry.key);
       final source=baseClassics[entry.key];
       if(source==null)throw FormatException('未知摘句：${entry.key}');
       final originals=seedPoems.where((p)=>p.author==source.author&&p.title==source.title&&p.content.contains(source.quote)).toList();
@@ -41,7 +47,16 @@ class TransferLibrary {
       final essays=library.essays.where((e)=>e.refs.any((r)=>r.id==entry.key)).toList();
       cards.add(TransferCard(entry.key,source,originals.first.content,entry.value,List.unmodifiable(essays)));
     }
-    return TransferLibrary._(List.unmodifiable(cards));
+    if(transferGuides.keys.any(expandedTransferGuides.containsKey))throw const FormatException('重复诗词指导ID');
+    final byId={for(final c in cards)c.id:c};
+    final ids=<String>{};
+    for(final f in transferForms){
+      if(!ids.add(f.id)||byId[f.poemId]?.guide.uses.any((u)=>u.topic==f.topic)!=true||
+        !['诗词开篇','诗词结尾','诗意化用','诗词人物论证'].contains(f.kind)||
+        f.text.trim().isEmpty||f.technique.trim().isEmpty||
+        (f.kind=='诗词人物论证')!=f.materialId.isNotEmpty)throw FormatException('写法示范无效：'+f.id);
+    }
+    return TransferLibrary._(List.unmodifiable(cards),library);
   }
   // Only explicit curated matches; no fabricated embeddings or confidence percentages.
   static String normalize(String value)=>value.toLowerCase().replaceAll(RegExp(r'[\s，。！？、；：,.!?;:“”‘’《》「」（）()]+'),'');
