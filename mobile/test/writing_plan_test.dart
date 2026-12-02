@@ -49,6 +49,9 @@ void main(){
     expect(linked.length,3);
     final ids=lib.materials!.cards.map((c)=>c.id).toSet();
     expect(linked.every((f)=>ids.contains(f.materialId)),isTrue);
+    final ensembleLinks=transferEnsembles.expand((e)=>e.materialIds).toList();
+    expect(ensembleLinks.length,10);
+    expect(ensembleLinks.every(ids.contains),isTrue);
   });
   test('material validation failure can degrade independently',(){
     final partial=WritingPlanLibrary(lib.essays,lib.poems,null);
