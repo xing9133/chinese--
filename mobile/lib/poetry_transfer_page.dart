@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'essay_library.dart';
 import 'poetry_transfer.dart';
+import 'material_library.dart';
+import 'material_page.dart';
 
 class PoetryTransferPage extends StatefulWidget {
   const PoetryTransferPage({super.key,this.initialTopic='',this.initialId='',this.library,this.openEssay});
@@ -54,11 +56,23 @@ class TransferDetail extends StatefulWidget{
   @override State<TransferDetail> createState()=>_TransferDetailState();
 }
 class _TransferDetailState extends State<TransferDetail>{
+  void openMaterial(String id){
+    try{
+      final material=MaterialLibrary.fromEssays(widget.library.essayLibrary).cards.firstWhere((c)=>c.id==id);
+      final open=widget.openEssay;
+      if(open!=null){
+        Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:material,openEssay:open)));
+      }else{
+        showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:Text(material.source.name),content:SingleChildScrollView(child:SelectableText(material.guide.summary+'\n\n出处：'+material.source.source+'\n'+material.source.url+'\n\n'+material.source.note)),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('关闭'))]));
+      }
+    }catch(_){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('关联素材暂不可用')));}
+  }
   late TransferUse use=widget.card.guide.uses.firstWhere((u)=>u.topic==widget.initialTopic,orElse:()=>widget.card.guide.uses.first);
   @override Widget build(BuildContext context){
     final card=widget.card;
     final related=widget.library.related(card,use.topic);
     final contrast=transferContrasts[card.id+'|'+use.topic];
+    final forms=widget.library.formsFor(card.id,use.topic);
     return Scaffold(appBar:AppBar(title:const Text('一诗多用 · 迁移指导')),body:ListView(padding:const EdgeInsets.all(20),children:[
       SelectableText(card.source.quote,style:Theme.of(context).textTheme.headlineSmall),
       Text('${card.source.dynasty} · ${card.source.author}《${card.source.title}》'),
@@ -74,6 +88,18 @@ class _TransferDetailState extends State<TransferDetail>{
       const SizedBox(height:12),
       Text('写法示范（原创学习例句）',style:Theme.of(context).textTheme.titleMedium),SelectableText(use.example),
       const SizedBox(height:12),
+      if(forms.isNotEmpty)...[
+        Text('进阶作文写法',style:Theme.of(context).textTheme.titleLarge),
+        for(final f in forms)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(f.kind,style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:8),
+          SelectableText(f.text,style:const TextStyle(height:1.8,fontSize:17)),
+          const Divider(),
+          Text('写法拆解：'+f.technique),
+          TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:f.text)),icon:const Icon(Icons.copy),label:const Text('复制写法示范')),
+          if(f.materialId.isNotEmpty)TextButton.icon(onPressed:()=>openMaterial(f.materialId),icon:const Icon(Icons.menu_book),label:const Text('查看人物事迹及出处')),
+        ]))),
+      ],
       Text('避免生搬硬套',style:TextStyle(color:Theme.of(context).colorScheme.error,fontWeight:FontWeight.bold)),Text(use.caution),
       const Divider(),
       if(contrast!=null)...[
