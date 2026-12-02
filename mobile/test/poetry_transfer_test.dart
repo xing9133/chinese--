@@ -5,7 +5,8 @@ import 'package:poetry_atlas/poetry_transfer.dart';
 void main(){
   final lib=TransferLibrary.fromEssays(const EssayLibrary([],[]));
   test('all guided excerpts match source, contain multiple distinct uses',(){
-    expect(lib.cards.length,18);
+    expect(lib.cards.length,35);
+    expect(lib.cards.expand((c)=>c.guide.uses).length,72);
     expect(lib.cards.map((c)=>c.id).toSet().length,lib.cards.length);
     for(final c in lib.cards){
       expect(c.original,contains(c.source.quote));
@@ -17,6 +18,23 @@ void main(){
         expect(u.caution.trim(),isNotEmpty);
       }
     }
+  });
+  test('writing forms are linked to the matching poem and topic',(){
+    expect(transferForms.length,12);
+    expect(transferForms.map((f)=>f.id).toSet().length,12);
+    expect(transferForms.map((f)=>f.text).toSet().length,12);
+    for(final f in transferForms){
+      final c=lib.cards.singleWhere((c)=>c.id==f.poemId);
+      expect(c.guide.uses.any((u)=>u.topic==f.topic),isTrue);
+      expect(lib.formsFor(f.poemId,f.topic),contains(f));
+      expect(f.technique,isNotEmpty);
+    }
+    for(final k in ['诗词开篇','诗词结尾','诗意化用','诗词人物论证']){
+      expect(transferForms.where((f)=>f.kind==k).length,3);
+    }
+    expect(lib.formsFor('not-found','诚信'),isEmpty);
+    expect(lib.search('',topic:'终身学习').map((m)=>m.card.id),containsAll(['guicui','fuchun']));
+    expect(lib.search('',topic:'科学精神').map((m)=>m.card.id),contains('moshi'));
   });
   test('all ten original essay topics have curated guides',(){
     expect(lib.topics,containsAll(['遭遇挫折','坚持初心','怀才不遇','勤奋学习','责任担当','家国情怀','友情','感恩','人生选择','珍惜当下']));
