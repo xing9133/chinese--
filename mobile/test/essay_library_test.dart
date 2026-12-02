@@ -46,6 +46,19 @@ void main(){
     expect(revised.singleWhere((e)=>e.id=='principle-narrative-01').body,endsWith('听着最后那一点余音自然消失。'));
     expect(lib.essays.expand((e)=>e.materials.map((m)=>m.name)).toSet().length,11);
   });
+  test('RC18.4.2 retains six further essays and links existing material provenance',(){
+    final lib=EssayLibrary.parse(raw,catalog);
+    final revised=lib.essays.where((e)=>e.topic=='怀才不遇'||e.topic=='勤奋学习').toList();
+    expect(revised.length,6);
+    expect(revised.every((e)=>e.hanCount>1000),isTrue);
+    expect(revised.expand((e)=>e.refs).length,14);
+    expect(revised.singleWhere((e)=>e.id=='unrecognized-argument-01').materials.map((m)=>m.name),containsAll(['宋濂求学经历','廉颇晚年求用与赵王遣使']));
+    expect(revised.singleWhere((e)=>e.id=='study-argument-01').materials.map((m)=>m.name),containsAll(['宋濂求学经历','屠呦呦与青蒿素研究']));
+    expect(revised.singleWhere((e)=>e.id=='study-philosophy-01').materials.map((m)=>m.name),containsAll(['宋濂求学经历','徐霞客考察与游记']));
+    expect(revised.singleWhere((e)=>e.id=='unrecognized-narrative-01').body,contains('班级阅读活动'));
+    expect(revised.singleWhere((e)=>e.id=='study-narrative-01').body,contains('若每种折法多做几座桥'));
+    expect(lib.essays.expand((e)=>e.materials.map((m)=>m.name)).toSet().length,11);
+  });
   test('bundled loader merges the nine offline essay packs',()async{
     final lib=await EssayLibrary.load();
     expect(lib.essays.length,30);
