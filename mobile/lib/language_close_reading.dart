@@ -1,12 +1,12 @@
 part of 'language_training.dart';
 
 const expandedCloseReadings=<LanguageLesson>[
-  LanguageLesson('lang-read-unrecognized-argument','范文细读','用小松回扣公平评价','怀才不遇','','结尾同时讨论评价者的远见与个人积累，未把失意者直接等同于人才。','写一段关于公平评价的结论，同时说明个人和评价者的责任。',['两方责任均具体','不承诺必获认可'],essayId:'unrecognized-argument-01',paragraph:-1),
-  LanguageLesson('lang-read-unrecognized-narrative','范文细读','用未发表的结果保持可信','怀才不遇','','结尾保留未发表的现实，以磨刀的声音和新的写作动作展示改变。','写一个暂未实现目标的结尾，让人物继续完成可做的小事。',['不强行逆袭','行动回应前文'],essayId:'unrecognized-narrative-01',paragraph:-1),
-  LanguageLesson('lang-read-unrecognized-philosophy','范文细读','比较不同结局再提出问题','怀才不遇','','廉颇与小松的不同结局限制了时间必能证明一切的结论，末句以幼苗提出评价条件的问题。','选两则结局不同的已有材料，写一个能解释差异的结尾。',['比较依据清楚','不忽略反例'],essayId:'unrecognized-philosophy-01',paragraph:-1),
-  LanguageLesson('lang-read-study-argument','范文细读','以反常结果引入争论','勤奋学习','','台灯与练习册给出熟悉场景，次日疲惫与知识遗忘使熬夜等于勤奋的假设受到质疑。','写一个关于效率的开篇，提出一种常见做法与实际效果的矛盾。',['有具体效果','设问能引出论点'],essayId:'study-argument-01',paragraph:0),
-  LanguageLesson('lang-read-study-narrative','范文细读','让实验物件承载悬念','勤奋学习','','三个纸桥分别对应两次失败和一次未完成的尝试，叙述者的担心自然出现。','用三个具有不同状态的物件写一个学习故事的开头。',['状态有差别','悬念与事件有关'],essayId:'study-narrative-01',paragraph:0),
-  LanguageLesson('lang-read-study-philosophy','范文细读','先读清诗意再建立类比','勤奋学习','','先交代方塘映天光云影，再谈源头活水，类比从诗中景象生发。','选一则已核查的诗句，先描述原诗景象再引出学习观点。',['原意不被误读','类比有联系'],essayId:'study-philosophy-01',paragraph:0),
+  LanguageLesson('lang-read-unrecognized-argument','范文细读','以春雨和小松收束','怀才不遇','','结尾以小松尚未凌云和今日仍可练习的本领回应开篇，前一段已明确识才者应给机会、求才者应继续磨炼，末段不再重讲全部论点。','写一段人才评价主题的结尾，用前文的意象落回当下可做的事情。',['两方责任均具体','不承诺必获认可'],essayId:'unrecognized-argument-01',paragraph:-1),
+  LanguageLesson('lang-read-unrecognized-narrative','范文细读','用声音留下未完的故事','怀才不遇','','末段只写本子新的一页、磨刀声和未亮起的巷灯，回应主人公重新观察老街的行动，不以作品发表或获奖证明成长。','写一段暂未实现目标的故事结尾，用具体动作和环境留下余韵。',['不强行逆袭','行动回应前文'],essayId:'unrecognized-narrative-01',paragraph:-1),
+  LanguageLesson('lang-read-unrecognized-philosophy','范文细读','以幼苗的阳光提出追问','怀才不遇','','最后一句借山林与幼苗提出公平机会的问题。前段比较小松最终长高与廉颇未能归赵的两种结局，使追问有明确的事实依据。','选两则结局不同的材料，说明差异后以一个呼应前文的设问结束。',['比较依据清楚','不忽略反例'],essayId:'unrecognized-philosophy-01',paragraph:-1),
+  LanguageLesson('lang-read-study-argument','范文细读','从灯火与收获的反差破题','勤奋学习','','深夜灯光、翻页和时钟是可见的勤奋姿态，次日不能清楚解释知识则形成反差，设问引出全文对真实学习收获的讨论。','写一个学习主题开头，从常见努力方式与实际收获的反差引出中心。',['有具体效果','设问能引出论点'],essayId:'study-argument-01',paragraph:0),
+  LanguageLesson('lang-read-study-narrative','范文细读','用三座纸桥制造悬念','勤奋学习','','第一座塌陷、第二座变形、第三座尚是一叠纸，三个状态暗示此前失败和即将开始的尝试，拿尺迟迟不动的动作表现犹豫。','用几个状态不同的物件写学习故事的开头，让人物的动作自然表现心情。',['状态有差别','悬念与事件有关'],essayId:'study-narrative-01',paragraph:0),
+  LanguageLesson('lang-read-study-philosophy','范文细读','以方塘意象引出学问之源','勤奋学习','','开头先写池水倒映天光云影，再完整引出朱熹诗句，为随后由池塘望向水源、由书页望向现实的联想蓄势。','选一则已核查的诗句，先还原其景象，再在下一段解释与求学的联系。',['原意不被误读','类比有联系'],essayId:'study-philosophy-01',paragraph:0),
   LanguageLesson('lang-read-duty-argument','范文细读','转换观察对象形成议题','责任担当','','岸上食客与水上渔舟形成视角转换，鲈鱼的价值从味道延伸到劳动处境。','从一种日常商品写起，关注提供它的人及其劳动。',['对象之间有关联','不虚构劳动条件'],essayId:'duty-argument-01',paragraph:0),
   LanguageLesson('lang-read-duty-narrative','范文细读','用署名体现具体公正','责任担当','','展板上的署名回应前文分工与归属问题，小心揭胶带的动作使尊重落实为行为。','写一次团队合作结束时归还物品或确认贡献的场景。',['贡献归属明确','结尾不靠口号'],essayId:'duty-narrative-01',paragraph:-1),
   LanguageLesson('lang-read-duty-philosophy','范文细读','由草木的长久引出人物历史','责任担当','','先写祠堂里仍然生长的草木，再与历史人物生命有限形成对照。','围绕一个纪念场所写观察，区分眼前景物和已知历史。',['事实与想象区分','观察服务主题'],essayId:'duty-philosophy-01',paragraph:0),
