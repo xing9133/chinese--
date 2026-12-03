@@ -42,10 +42,10 @@ class _DraftHomeState extends State<DraftHome>{
 }
 
 class DraftEditor extends StatefulWidget{
-  const DraftEditor({super.key,required this.store,this.initial,this.initialPrompt='',this.initialTitle='',this.initialBody=''});
+  const DraftEditor({super.key,required this.store,this.initial,this.initialPrompt='',this.initialTitle='',this.initialBody='',this.initialPlan=''});
   final PoetryStore store;
   final Map<String,Object?>? initial;
-  final String initialPrompt,initialTitle,initialBody;
+  final String initialPrompt,initialTitle,initialBody,initialPlan;
   @override State<DraftEditor> createState()=>_DraftEditorState();
 }
 class _DraftEditorState extends State<DraftEditor>{
@@ -118,6 +118,7 @@ class _DraftEditorState extends State<DraftEditor>{
       const Text('每次手动保存保留一个版本。正文按换行分段；批改最多返回15条有原文依据的代表性意见。'),
       TextField(controller:title,enabled:!busy,maxLength:120,onChanged:changed,decoration:const InputDecoration(labelText:'作文标题')),
       TextField(controller:prompt,enabled:!busy,maxLength:2000,minLines:2,maxLines:5,onChanged:changed,decoration:const InputDecoration(labelText:'原作文题目或材料（可选）',helperText:'无题目不评价审题与立意分项')),
+      if(widget.initialPlan.isNotEmpty)Card(child:ExpansionTile(title:const Text('本次写作提纲与选用素材'),subtitle:const Text('仅本次编辑参考，不计入正文或批改内容'),children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(widget.initialPlan)),TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:widget.initialPlan)),icon:const Icon(Icons.copy),label:const Text('复制提纲'))])),
       TextField(controller:body,enabled:!busy,maxLength:12000,minLines:10,maxLines:20,onChanged:changed,decoration:const InputDecoration(border:OutlineInputBorder(),labelText:'我的作文正文')),
       Text('汉字 ${RegExp(r'[一-鿿]').allMatches(body.text).length} · ${essayParagraphs(body.text).length} 段 · ${dirty?'未保存':'已保存'}'),
       Wrap(spacing:8,children:[
