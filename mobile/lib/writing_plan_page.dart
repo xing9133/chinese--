@@ -57,7 +57,7 @@ class _WritingPlanPageState extends State<WritingPlanPage>{
     catch(_){if(mounted)setState(()=>status='AI审题失败，可能已计费，离线结果仍保留。');}
     finally{if(mounted)setState(()=>busy=false);}
   }
-  Future<void> copyPlan(WritingPlanLibrary lib)async{
+  String planText(WritingPlanLibrary lib){
     final guide=writingAngles[selected];
     final aiAngle=ai.where((a)=>a.topic==selected).firstOrNull;
     final lines=<String>['作文练习计划','题目：'+prompt.text.trim(),'立意方向：'+selected,
@@ -68,7 +68,10 @@ class _WritingPlanPageState extends State<WritingPlanPage>{
       '选用事例：',
       for(final m in lib.materialMatches(selected))if(materialIds.contains(m.card.id))'${m.card.source.name}（${m.card.source.kind}）\n${m.card.guide.summary}\n运用：${m.use.paragraph}\n出处：${m.card.source.source}\n${m.card.source.url}\n边界：${m.card.source.note}',
       '请独立成文，参考提纲不等于材料作文标准答案。'];
-    await Clipboard.setData(ClipboardData(text:lines.join('\n')));
+    return lines.join('\n');
+  }
+  Future<void> copyPlan(WritingPlanLibrary lib)async{
+    await Clipboard.setData(ClipboardData(text:planText(lib)));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制写作练习计划')));
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('作文审题与立意')),body:FutureBuilder<WritingPlanLibrary>(future:data,builder:(context,snapshot){
@@ -127,7 +130,7 @@ class _WritingPlanPageState extends State<WritingPlanPage>{
         Text('同主题学习范文',style:Theme.of(context).textTheme.titleLarge),
         if(essays.isEmpty)const Text('暂无同主题范文。'),
         for(final e in essays)ListTile(title:Text(e.title),subtitle:Text(e.genre),onTap:()=>widget.openEssay(context,e)),
-        OutlinedButton.icon(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftEditor(store:widget.store,initialPrompt:prompt.text.trim()))),icon:const Icon(Icons.edit),label:const Text('以当前题目开始写作')),
+        OutlinedButton.icon(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftEditor(store:widget.store,initialPrompt:prompt.text.trim(),initialPlan:planText(lib)))),icon:const Icon(Icons.edit),label:const Text('带着当前提纲开始写作')),
         FilledButton.icon(onPressed:()=>copyPlan(lib),icon:const Icon(Icons.copy),label:const Text('复制当前写作练习计划')),
         const Text('诗词用于启发或表达，事例承担具体论证。材料不足时不必堆砌；范文及提纲均为学习示例，待教师评阅。'),
       ],
