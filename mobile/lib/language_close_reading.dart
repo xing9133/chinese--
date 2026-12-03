@@ -13,7 +13,7 @@ const expandedCloseReadings=<LanguageLesson>[
   LanguageLesson('lang-read-homeland-argument','范文细读','以春草反衬家书之重','家国情怀','','开篇以春草本应可爱与国破后的忧伤形成反差，落到一封家书的分量。','选一首含复杂情绪的诗，解释历史语境如何改变寻常景物的意味。',['尊重历史语境','关键词与解释对应'],essayId:'homeland-argument-01',paragraph:0),
   LanguageLesson('lang-read-homeland-narrative','范文细读','用旧地图的痕迹设悬念','家国情怀','','开头交代地图泛黄、折痕发白和铅笔记号，为外公此后寻访旧路作铺垫。','描写家中一件旧物，选择一处后来能够解释其意义的细节。',['物件痕迹具体','人物反应自然'],essayId:'homeland-narrative-01',paragraph:0),
   LanguageLesson('lang-read-homeland-philosophy','范文细读','以山河灯火回应家国之情','家国情怀','','末段由长风落日转向读书、劳作与等待归人的生活，最后以青山江水和灯火对照收束。','用具体的日常生活意象收束家国主题文章，避免空泛口号。',['细节来自前文','不强行扩大结论'],essayId:'homeland-philosophy-01',paragraph:-1),
-  LanguageLesson('lang-read-friendship-argument','范文细读','把诗意转化为相处方式','友情','','重新解释寄情明月，最后落到倾听、祝贺和不急于评判这些具体行为。','以一则可靠的友情材料写结尾，提出两个具体相处行为。',['行为符合材料','不把友情等同于无条件认同'],essayId:'friendship-argument-01',paragraph:-1),
+  LanguageLesson('lang-read-friendship-argument','范文细读','把诗意转化为相处方式','友情','','以得意、失意、迷途、远行四种处境构成递进排比，最后回到明月意象。','以一则可靠的友情材料写结尾，提出两个具体相处行为。',['行为符合材料','不把友情等同于无条件认同'],essayId:'friendship-argument-01',paragraph:-1),
   LanguageLesson('lang-read-friendship-narrative','范文细读','用不同目的地显示离别','友情','','两张车票把人物即将分离的事实放在眼前，不必直接宣布悲伤。','用两件相似却有重要区别的物件表现一次变化。',['区别具体','情节从物件自然展开'],essayId:'friendship-narrative-01',paragraph:0),
   LanguageLesson('lang-read-friendship-philosophy','范文细读','从动词中读出待客之情','友情','','扫与开的动作比门的华美更能表现欢迎，观察指向人物关系。','从已核查的古诗中选一个动词，解释其情感表达作用。',['动词来自原文','解释不脱离语境'],essayId:'friendship-philosophy-01',paragraph:0),
   LanguageLesson('lang-read-gratitude-argument','范文细读','比较金钱与善意的不同价值','感恩','','用漂母先给饭、后获报答的顺序辨析善意不等同于等价交易。','用自己经历的一次帮助说明感谢与偿还的区别。',['事实顺序清楚','不把感恩变成义务交易'],essayId:'gratitude-argument-01',paragraph:-1),
@@ -24,7 +24,7 @@ const expandedCloseReadings=<LanguageLesson>[
   LanguageLesson('lang-read-choice-philosophy','范文细读','把停顿写成观察的机会','人生选择','','水尽处坐看云起是原诗的行旅情境，由此引出不急着赶路的现代联想。','以一次计划中断为背景写停下来观察的场景。',['保留原诗语境','不将停顿等同放弃'],essayId:'choice-philosophy-01',paragraph:0),
   LanguageLesson('lang-read-present-argument','范文细读','比较两个人对同一景象的观察','珍惜当下','','卷帘人与词人对花事变化的不同判断，让时间流逝具体可见。','写一个自己曾忽略的细微变化，并解释它为何值得留意。',['观察对象明确','不把变化强行写成悲剧'],essayId:'present-argument-01',paragraph:0),
   LanguageLesson('lang-read-present-narrative','范文细读','用对话中的注意力差异起笔','珍惜当下','','祖母关心回家与月饼，叙述者只顾数学题；锅铲声强化两端不同的生活场景。','写一段忙碌中与家人通话的开篇，表现双方关注点。',['对话有各自目的','不提前指责人物'],essayId:'present-narrative-01',paragraph:0),
-  LanguageLesson('lang-read-present-philosophy','范文细读','用阅读之外的生活收束','珍惜当下','','茶凉、车铃与邻灯让词中的相逢与现实傍晚相连，最后停在听风的行动。','给一篇关于时间的文章写一个安静的生活场景结尾。',['动作自然','不重复抽象道理'],essayId:'present-philosophy-01',paragraph:-1),
+  LanguageLesson('lang-read-present-philosophy','范文细读','用阅读之外的生活收束','珍惜当下','','以花谢、茶凉、离别三种变化引出三个趁字，最后收束于听风的动作；上一段的车铃和邻灯提供生活背景。','给一篇关于时间的文章写一个安静的生活场景结尾。',['动作自然','不重复抽象道理'],essayId:'present-philosophy-01',paragraph:-1),
   LanguageLesson('lang-read-setback-philosophy','范文细读','在行走中改变观察角度','遭遇挫折','','开篇从远望、走近到回望，描写视角移动造成的景物变化，最后用行人的位置与眼中的天地收束，引出后文对挫折和判断的思考。','写一段实际走过的路，按观察位置的变化组织景物，再提出自然联想。',['观察顺序清楚','联想由景物引出'],essayId:'setback-philosophy-01',paragraph:0),
   LanguageLesson('lang-read-principle-argument','范文细读','以竹梅与画笔回扣初心','坚持初心','','末段由竹的新枝、梅的花期写到身份与道路的改变，再以坚定与求新的对偶收束，最后落回多年后认真画完一笔的具体行动。','写一个兼具坚守与改变的结尾，先照应开篇意象，再落到一件真实可做的事。',['区分形式与价值','以行动支撑观点'],essayId:'principle-argument-01',paragraph:-1),
 ];
