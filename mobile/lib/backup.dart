@@ -50,6 +50,7 @@ Map<String,List<Map<String,Object?>>> parsePersonal(List<int> bytes){
       final row=<String,Object?>{};
       for(final column in entry.value){
         final value=item[column];
+        if(entry.key=='writing_revisions'&&column=='plan'&&!item.containsKey(column)){row[column]='';continue;}
         if(entry.key=='excerpt_favorites'&&optionalProvenance.contains(column)&&value==null){row[column]=null;continue;}
         if(value is! String||value.length>500000)throw const FormatException('备份字段无效');
         row[column]=value;
