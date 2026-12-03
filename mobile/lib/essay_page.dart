@@ -13,6 +13,7 @@ import 'writing_plan_page.dart';
 import 'writing_draft_page.dart';
 import 'language_training.dart';
 import 'language_training_page.dart';
+import 'writing_progress_page.dart';
 
 class EssayPage extends StatefulWidget {
   const EssayPage({super.key,required this.store,this.initialTopic});
@@ -48,6 +49,7 @@ class _EssayPageState extends State<EssayPage>{
         FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingPlanPage(library:lib,store:widget.store,openEssay:openEssay))),icon:const Icon(Icons.edit_document),label:const Text('从作文题目开始')),
         OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftHome(store:widget.store))),icon:const Icon(Icons.history),label:const Text('继续我的作文')),
       ]))),
+      Card(child:ListTile(leading:const Icon(Icons.insights),title:const Text('我的写作成长'),subtitle:const Text('学习记录统计 · 专项练习覆盖 · 下一步推荐'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingProgressPage(library:lib,store:widget.store,openEssay:openEssay))))),
       Text('专项学习与素材积累',style:Theme.of(context).textTheme.titleLarge),
       const Text('AI辅助原创示范，待高中语文教师审阅。非真实高考满分作文，不保证考试分数；请学习立意和写法，不整篇套背。离线阅读不调用API。'),
       Card(child:ListTile(leading:const Icon(Icons.auto_stories),title:const Text('作文语言积累与仿写'),subtitle:const Text('开篇 · 结尾 · 段落 · 诗词化用 · 修改训练'),trailing:const Icon(Icons.chevron_right),onTap:(){
