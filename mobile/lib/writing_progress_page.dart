@@ -46,12 +46,18 @@ class _WritingProgressPageState extends State<WritingProgressPage>{
       final p=snapshot.data!;
       return ListView(padding:const EdgeInsets.all(16),children:[
         const Text('基于本机已保存的学习活动统计。书签不等于读完，练习覆盖率不等于能力评分。'),
-        metric('有阅读书签的范文','${p.bookmarks} / ${p.essayTotal}'),
-        metric('已保存的语言练习','${p.practicedCount} / ${p.lessonTotal}'),
-        metric('收藏人物素材','${p.savedMaterials} 组'),
-        metric('收藏范文 / 摘抄','${p.savedEssays} 篇 / ${p.excerptCount} 条'),
-        metric('个人作文 / 历史版本','${p.draftCount} 篇 / ${p.versionCount} 个'),
-        metric('含提纲 / 已有反馈的版本','${p.plannedVersions} / ${p.reviewedVersions}'),
+        LayoutBuilder(builder:(context,box){
+          final two=box.maxWidth>=340&&MediaQuery.textScalerOf(context).scale(14)<=19;
+          final width=two?(box.maxWidth-8)/2:box.maxWidth;
+          return Wrap(spacing:8,runSpacing:4,children:[
+            SizedBox(width:width,child:metric('有阅读书签的范文','${p.bookmarks} / ${p.essayTotal}')),
+            SizedBox(width:width,child:metric('已保存的语言练习','${p.practicedCount} / ${p.lessonTotal}')),
+            SizedBox(width:width,child:metric('收藏人物素材','${p.savedMaterials} 组')),
+            SizedBox(width:width,child:metric('收藏范文 / 摘抄','${p.savedEssays} 篇 / ${p.excerptCount} 条')),
+            SizedBox(width:width,child:metric('个人作文 / 历史版本','${p.draftCount} 篇 / ${p.versionCount} 个')),
+            SizedBox(width:width,child:metric('含提纲 / 已有反馈的版本','${p.plannedVersions} / ${p.reviewedVersions}')),
+          ]);
+        }),
         const SizedBox(height:16),
         Text('专项练习覆盖',style:Theme.of(context).textTheme.titleLarge),
         for(final c in p.categories)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(
