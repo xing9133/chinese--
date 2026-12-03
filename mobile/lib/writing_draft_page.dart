@@ -115,12 +115,12 @@ class _DraftEditorState extends State<DraftEditor>{
   }
   @override Widget build(BuildContext context){
     final report=feedback;
-    return PopScope(canPop:!dirty&&!busy,onPopInvokedWithResult:(didPop,_){if(!didPop&&!busy)exit();},child:Scaffold(appBar:AppBar(title:const Text('作文练习与批改'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:busy?null:exit),actions:[IconButton(icon:const Icon(Icons.history),tooltip:'历史版本',onPressed:busy?null:history)]),body:ListView(padding:const EdgeInsets.all(16),children:[
+    return PopScope(canPop:!dirty&&!busy,onPopInvokedWithResult:(didPop,_){if(!didPop&&!busy)exit();},child:Scaffold(appBar:AppBar(title:const Text('作文练习与批改'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:busy?null:exit),actions:[IconButton(icon:const Icon(Icons.save_outlined),tooltip:'保存版本',onPressed:busy||!valid()?null:save),IconButton(icon:const Icon(Icons.history),tooltip:'历史版本',onPressed:busy?null:history)]),body:ListView(padding:const EdgeInsets.all(16),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,children:[
       const Text('每次手动保存保留一个版本。正文按换行分段；批改最多返回15条有原文依据的代表性意见。'),
       TextField(controller:title,enabled:!busy,maxLength:120,onChanged:changed,decoration:const InputDecoration(labelText:'作文标题')),
       TextField(controller:prompt,enabled:!busy,maxLength:2000,minLines:2,maxLines:5,onChanged:changed,decoration:const InputDecoration(labelText:'原作文题目或材料（可选）',helperText:'无题目不评价审题与立意分项')),
       if(plan.isNotEmpty)Card(child:ExpansionTile(title:const Text('本次写作提纲与选用素材'),subtitle:const Text('随保存版本保留，不计入正文或批改内容'),children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(plan)),TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:plan)),icon:const Icon(Icons.copy),label:const Text('复制提纲'))])),
-      TextField(controller:body,enabled:!busy,maxLength:12000,minLines:10,maxLines:20,onChanged:changed,decoration:const InputDecoration(border:OutlineInputBorder(),labelText:'我的作文正文')),
+      TextField(controller:body,enabled:!busy,maxLength:12000,minLines:8,maxLines:20,style:const TextStyle(fontSize:17,height:1.7),scrollPadding:const EdgeInsets.all(32),keyboardType:TextInputType.multiline,onChanged:changed,decoration:const InputDecoration(border:OutlineInputBorder(),labelText:'我的作文正文')),
       Text('汉字 ${RegExp(r'[一-鿿]').allMatches(body.text).length} · ${essayParagraphs(body.text).length} 段 · ${dirty?'未保存':'已保存'}'),
       Wrap(spacing:8,children:[
         FilledButton.icon(onPressed:busy||!valid()?null:save,icon:const Icon(Icons.save),label:const Text('保存版本')),
