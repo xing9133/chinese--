@@ -29,6 +29,22 @@ void main(){
     expect(checks.first.matches.any((p)=>p.author=='陆游'&&p.title=='游山西村'),isTrue);
     expect(checks.last.matches,isEmpty);
   });
+  test('plan snapshot identity, validation and legacy backup compatibility',(){
+    const draft='0123456789abcdef0123456789abcdef',title='测试',prompt='坚持与变通',time='2026-01-01T00:00:00.000Z',plan='中心论点：目标与方法应区分';
+    final oldId=revisionId(draft,title,prompt,body,time);
+    final row=<String,Object?>{'id':oldId,'draft_id':draft,'title':title,'prompt':prompt,'body':body,'created_at':time,'review':'','review_model':''};
+    expect(validateRevision(row)['plan'],'');
+    expect(revisionId(draft,title,prompt,body,time,plan:''),oldId);
+    final revised={...row,'id':revisionId(draft,title,prompt,body,time,plan:plan),'plan':plan};
+    expect(revised['id'],isNot(oldId));
+    expect(validateRevision(revised)['plan'],plan);
+    expect(()=>validateRevision({...revised,'plan':'其他提纲'}),throwsFormatException);
+    expect(()=>validateRevision({...revised,'plan':List.filled(maxWritingPlanLength+1,'字').join()}),throwsFormatException);
+    final backup=<String,Object?>{'format':'poetryatlas-personal','version':1,for(final t in backupColumns.keys)t:[]};
+    backup['writing_revisions']=[row,revised];
+    final restored=parsePersonal(utf8.encode(jsonEncode(backup)))['writing_revisions']!;
+    expect(restored.map((r)=>r['plan']).toList(),['',plan]);
+  });
   test('revision identity binds title prompt body timestamp',(){
     const draft='0123456789abcdef0123456789abcdef',title='测试',prompt='坚持与变通',time='2026-01-01T00:00:00.000Z';
     final row=<String,Object?>{'id':revisionId(draft,title,prompt,body,time),'draft_id':draft,'title':title,'prompt':prompt,'body':body,'created_at':time,'review':jsonEncode(report()),'review_model':'test'};
