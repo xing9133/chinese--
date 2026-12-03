@@ -23,17 +23,32 @@ class EssayPage extends StatefulWidget {
 class _EssayPageState extends State<EssayPage>{
   late Future<EssayLibrary> data;
   String filter='';
+  late final TextEditingController search;
+  String genre='';
   WritingStudyStore get study=>WritingStudyStore(widget.store.db);
-  @override void initState(){super.initState();data=EssayLibrary.load();filter=widget.initialTopic??'';}
+  @override void initState(){super.initState();data=EssayLibrary.load();filter=widget.initialTopic??'';search=TextEditingController(text:filter);}
+  @override void dispose(){search.dispose();super.dispose();}
+  void clearFilter(){setState((){search.clear();filter='';genre='';});}
+  void openEssay(BuildContext ctx,StudyEssay essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay)));
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('诗文入作文')),body:FutureBuilder<EssayLibrary>(future:data,builder:(context,snapshot){
     if(snapshot.hasError)return Center(child:TextButton(onPressed:()=>setState(()=>data=EssayLibrary.load()),child:const Text('作文包校验失败，点击重试')));
     if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
     final lib=snapshot.data!;
     final completed=lib.topics.where((t)=>lib.forTopic(t).length==3).length;
-    final topics=lib.topics.where((t)=>t.contains(filter)||lib.forTopic(t).any((e)=>e.title.contains(filter))).toList();
+    final matches=lib.essays.where((e)=>(genre.isEmpty||e.genre==genre)&&(filter.isEmpty||[e.topic,e.title,e.thesis,...e.transfer].any((v)=>v.contains(filter)))).toList();
+    final topics=lib.topics.where((t)=>matches.any((e)=>e.topic==t)).toList();
     return ListView(padding:const EdgeInsets.all(16),children:[
-      Text('从背诵到表达',style:Theme.of(context).textTheme.headlineSmall),
-      Text('试点：$completed / ${lib.topics.length} 个主题完成三篇 · 实际 ${lib.essays.length} 篇原创学习范文'),
+      Text('高考作文学习工作台',style:Theme.of(context).textTheme.headlineSmall),
+      Text('${lib.essays.length} 篇完整范文 · $completed / ${lib.topics.length} 个主题 · 三种文体'),
+      const SizedBox(height:12),
+      Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('开始一次完整写作',style:Theme.of(context).textTheme.titleLarge),
+        const Text('审题立意 → 选择诗词与事例 → 拟定提纲 → 独立成文 → 修改反馈'),
+        const SizedBox(height:8),
+        FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingPlanPage(library:lib,store:widget.store,openEssay:openEssay))),icon:const Icon(Icons.edit_document),label:const Text('从作文题目开始')),
+        OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftHome(store:widget.store))),icon:const Icon(Icons.history),label:const Text('继续我的作文')),
+      ]))),
+      Text('专项学习与素材积累',style:Theme.of(context).textTheme.titleLarge),
       const Text('AI辅助原创示范，待高中语文教师审阅。非真实高考满分作文，不保证考试分数；请学习立意和写法，不整篇套背。离线阅读不调用API。'),
       Card(child:ListTile(leading:const Icon(Icons.auto_stories),title:const Text('作文语言积累与仿写'),subtitle:const Text('开篇 · 结尾 · 段落 · 诗词化用 · 修改训练'),trailing:const Icon(Icons.chevron_right),onTap:(){
         try{
@@ -83,13 +98,15 @@ class _EssayPageState extends State<EssayPage>{
         }
       })),
       const SizedBox(height:12),
-      TextFormField(initialValue:filter,onChanged:(v)=>setState(()=>filter=v.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),labelText:'搜索主题或范文标题')),
-      TextButton(onPressed:()=>setState(()=>filter=''),child:const Text('显示全部试点主题')),
-      for(final topic in topics)Card(child:ExpansionTile(initiallyExpanded:filter.isNotEmpty||topic==lib.topics.first,title:Text(topic),subtitle:Text('${lib.forTopic(topic).length} / 3 篇'),children:[
+      Text('完整范文阅读',style:Theme.of(context).textTheme.titleLarge),
+      TextField(controller:search,onChanged:(v)=>setState(()=>filter=v.trim()),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),labelText:'搜索主题、标题、立意或迁移方向',suffixIcon:IconButton(onPressed:clearFilter,icon:const Icon(Icons.clear),tooltip:'清除筛选'))),
+      Wrap(spacing:8,children:[for(final g in ['',...EssayLibrary.genres])ChoiceChip(label:Text(g.isEmpty?'全部文体':g),selected:genre==g,onSelected:(_)=>setState(()=>genre=g))]),
+      Text('匹配 ${matches.length} 篇范文'),
+      for(final topic in topics)Card(child:ExpansionTile(key:ValueKey('$topic|$filter|$genre'),initiallyExpanded:filter.isNotEmpty||genre.isNotEmpty||topic==lib.topics.first,title:Text(topic),subtitle:Text('${matches.where((e)=>e.topic==topic).length} 篇匹配'),children:[
         if(lib.forTopic(topic).isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('内容尚未完成审核与编写，暂不提供占位范文。')),
-        for(final e in lib.forTopic(topic))ListTile(title:Text(e.title),subtitle:Text('${e.genre} · ${e.hanCount}汉字'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)))),
+        for(final e in matches.where((e)=>e.topic==topic))ListTile(title:Text(e.title),subtitle:Text('${e.genre} · ${e.hanCount}汉字'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:e)))),
       ])),
-      if(topics.isEmpty)const Text('该主题尚未进入试点，可查看全部试点主题。'),
+      if(topics.isEmpty)const Text('没有匹配的范文，请更换关键词或清除筛选。'),
     ]);
   }));
 }
@@ -176,6 +193,8 @@ class _EssayReaderState extends State<EssayReader>{
     Text('素材迁移',style:Theme.of(context).textTheme.titleLarge),Wrap(spacing:8,children:[for(final t in essay.transfer)Chip(label:Text(t))]),
     const SizedBox(height:12),
     Text('动笔练习',style:Theme.of(context).textTheme.titleLarge),Text(essay.exercise),
+    FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftEditor(store:store,initialPrompt:essay.exercise))),icon:const Icon(Icons.edit),label:const Text('根据本篇练习独立写作')),
+    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryTransferPage(initialTopic:essay.topic,openEssay:(ctx,e)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:store,essay:e)))))),icon:const Icon(Icons.manage_search),label:const Text('寻找同主题诗词与迁移指导')),
     const SizedBox(height:16),
   ])));
 }
