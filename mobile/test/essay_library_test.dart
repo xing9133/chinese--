@@ -59,6 +59,16 @@ void main(){
     expect(revised.singleWhere((e)=>e.id=='study-narrative-01').body,contains('若每种折法多做几座桥'));
     expect(lib.essays.expand((e)=>e.materials.map((m)=>m.name)).toSet().length,11);
   });
+  test('RC18.4.3 preserves duty and homeland essays and source links',(){
+    final lib=EssayLibrary.parse(raw,catalog);
+    final revised=lib.essays.where((e)=>e.topic=='责任担当'||e.topic=='家国情怀').toList();
+    expect(revised.length,6);
+    expect(revised.every((e)=>e.hanCount>1000),isTrue);
+    expect(revised.expand((e)=>e.refs).length,12);
+    expect(revised.singleWhere((e)=>e.id=='duty-narrative-01').body,contains('新的署名条'));
+    expect(revised.singleWhere((e)=>e.id=='homeland-philosophy-01').materials.single.name,'林觉民《与妻书》');
+    expect(lib.essays.expand((e)=>e.materials.map((m)=>m.name)).toSet().length,11);
+  });
   test('bundled loader merges the nine offline essay packs',()async{
     final lib=await EssayLibrary.load();
     expect(lib.essays.length,30);
