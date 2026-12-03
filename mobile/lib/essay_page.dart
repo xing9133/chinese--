@@ -38,7 +38,7 @@ class _EssayPageState extends State<EssayPage>{
     final completed=lib.topics.where((t)=>lib.forTopic(t).length==3).length;
     final matches=lib.essays.where((e)=>(genre.isEmpty||e.genre==genre)&&(filter.isEmpty||[e.topic,e.title,e.thesis,...e.transfer].any((v)=>v.contains(filter)))).toList();
     final topics=lib.topics.where((t)=>matches.any((e)=>e.topic==t)).toList();
-    return ListView(padding:const EdgeInsets.all(16),children:[
+    return ListView(padding:const EdgeInsets.all(16),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,children:[
       Text('高考作文学习工作台',style:Theme.of(context).textTheme.headlineSmall),
       Text('${lib.essays.length} 篇完整范文 · $completed / ${lib.topics.length} 个主题 · 三种文体'),
       const SizedBox(height:12),
@@ -58,8 +58,6 @@ class _EssayPageState extends State<EssayPage>{
           Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LanguageTrainingPage(library:language,store:widget.store,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay))))));
         }on FormatException{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('语言训练内容校验失败，其他作文功能仍可使用')));}
       })),
-      Card(child:ListTile(leading:const Icon(Icons.rate_review_outlined),title:const Text('我的作文与智能批改'),subtitle:const Text('草稿 · 逐段反馈 · 引用核查 · 历史版本'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>DraftHome(store:widget.store))))),
-      Card(child:ListTile(leading:const Icon(Icons.edit_document),title:const Text('作文审题与立意'),subtitle:const Text('审题 · 确认立意 · 诗词事例组合 · 写作提纲'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingPlanPage(library:lib,store:widget.store,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay)))))))),
       Card(child:ListTile(leading:const Icon(Icons.manage_search),title:const Text('作文寻诗 · 一诗多用'),subtitle:const Text('输入题目 · 跨主题迁移 · 避免生搬硬套'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>PoetryTransferPage(library:lib,openEssay:(ctx,essay)=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>EssayReader(store:widget.store,essay:essay)))))))),
       Card(child:ListTile(leading:const Icon(Icons.bookmarks_outlined),title:const Text('我的作文学习本'),subtitle:const Text('收藏 · 阅读书签 · 摘抄 · 笔记'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>WritingNotebook(study:study,openItem:(ctx,kind,target)async{
         if(target.startsWith('lang-')){
@@ -126,6 +124,16 @@ class _EssayReaderState extends State<EssayReader>{
   late final anchors=List.generate(paragraphs.length,(_)=>GlobalKey());
   int? position;
   bool saving=false;
+  double readingSize=18,readingHeight=1.85;
+  void readingSettings()=>showModalBottomSheet<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('阅读设置',style:Theme.of(ctx).textTheme.titleLarge),
+    Text('字号：'+readingSize.round().toString()),
+    Slider(value:readingSize,min:16,max:26,divisions:5,onChanged:(v){setState(()=>readingSize=v);update((){});}),
+    Text('行距：'+readingHeight.toStringAsFixed(2)),
+    Slider(value:readingHeight,min:1.4,max:2.2,divisions:8,onChanged:(v){setState(()=>readingHeight=v);update((){});}),
+    TextButton(onPressed:(){setState((){readingSize=18;readingHeight=1.85;});update((){});},child:const Text('恢复默认')),
+    const Text('设置仅用于本次阅读。'),
+  ])))));
   @override void initState(){super.initState();loadPosition();}
   Future<void> loadPosition()async{
     try{final r=await study.get('progress',essay.id);if(mounted)setState(()=>position=r==null?null:int.tryParse(r['content'] as String));}catch(_){if(mounted)notify('阅读书签读取失败');}
@@ -145,10 +153,12 @@ class _EssayReaderState extends State<EssayReader>{
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(essay.genre),actions:[
     WritingFavoriteButton(study:study,kind:'essay',target:essay.id,title:essay.title),
     IconButton(tooltip:'个人笔记',icon:const Icon(Icons.edit_note),onPressed:note),
-    IconButton(tooltip:'复制范文正文',icon:const Icon(Icons.copy),onPressed:()async{
+    PopupMenuButton<String>(tooltip:'更多阅读操作',onSelected:(v)async{
+      if(v=='settings'){readingSettings();return;}
+      if(v!='copy')return;
       await Clipboard.setData(ClipboardData(text:essay.title+'\n\n'+essay.body));
       if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('已复制学习范文正文')));
-    }),
+    },itemBuilder:(_)=>const [PopupMenuItem(value:'settings',child:Text('字号与行距')),PopupMenuItem(value:'copy',child:Text('复制范文正文'))]),
   ]),body:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Text(essay.title,style:Theme.of(context).textTheme.headlineSmall,textAlign:TextAlign.center),
     Text('${essay.topic} · ${essay.hanCount}汉字 · 待教师审阅',textAlign:TextAlign.center),
@@ -161,7 +171,7 @@ class _EssayReaderState extends State<EssayReader>{
       if(target!=null)Scrollable.ensureVisible(target,duration:const Duration(milliseconds:300));
     },icon:const Icon(Icons.bookmark),label:Text('继续阅读 · 第 '+(position!+1).toString()+' 段')),
     for(var i=0;i<paragraphs.length;i++)Padding(key:anchors[i],padding:const EdgeInsets.only(bottom:16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      SelectableText('　　'+paragraphs[i],style:const TextStyle(fontSize:18,height:1.85)),
+      SelectableText('　　'+paragraphs[i],style:TextStyle(fontSize:readingSize,height:readingHeight)),
       Wrap(alignment:WrapAlignment.end,children:[
         TextButton(onPressed:()=>saveExcerpt(paragraphs[i]),child:const Text('摘抄本段')),
         TextButton(onPressed:saving?null:()=>savePosition(i),child:Text(position==i?'已标记此处':'标记读到这里')),
