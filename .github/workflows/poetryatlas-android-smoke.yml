@@ -80,4 +80,4 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: cd mobile && flutter test integration_test/native_vector_test.dart -d emulator-5554
+          script: cd mobile && flutter test integration_test/native_vector_test.dart -d emulator-5554 && flutter test integration_test/writing_flow_test.dart -d emulator-5554
