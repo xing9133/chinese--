@@ -34,7 +34,7 @@ class _DraftHomeState extends State<DraftHome>{
     for(final r in rows){groups.putIfAbsent(r['draft_id'] as String,()=>[]).add(r);}
     return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,90),children:[
       Text('作文 ${groups.length} 篇 · 保存版本 ${rows.length} 个 · 已有AI反馈版本 ${rows.where((r)=>(r['review'] as String).isNotEmpty).length} 个',style:Theme.of(context).textTheme.titleLarge),
-      const Text('本机保存，手动保存形成历史版本。批改是学习建议，不是正式阅卷；不会自动覆盖原文。个人备份包含作文及反馈，请妥善保管。'),
+      const Text('本机保存，手动保存形成历史版本。批改是学习建议，不是正式阅卷；不会自动覆盖原文。个人备份包含作文、提纲及反馈，请妥善保管。'),
       if(groups.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('还没有作文，可以新建一篇开始练习。')),
       for(final entry in groups.entries)Card(child:ListTile(title:Text(entry.value.first['title'] as String),subtitle:Text('${entry.value.length} 个版本 · ${entry.value.where((r)=>(r['review'] as String).isNotEmpty).length} 个已批改\n${entry.value.first['created_at']}'),onTap:()=>open(entry.value.first),trailing:IconButton(icon:const Icon(Icons.delete_outline),tooltip:'删除全部版本',onPressed:()=>remove(entry.key)))),
     ]);
@@ -53,23 +53,24 @@ class _DraftEditorState extends State<DraftEditor>{
   late final title=TextEditingController(text:widget.initial?['title'] as String? ??widget.initialTitle);
   late final prompt=TextEditingController(text:widget.initial?['prompt'] as String? ??widget.initialPrompt);
   late final body=TextEditingController(text:widget.initial?['body'] as String? ??widget.initialBody);
+  late final String plan=widget.initial?['plan'] as String? ??widget.initialPlan;
   late Map<String,Object?>? saved=widget.initial;
   bool busy=false;
   String status='';
   List<QuoteCheck>? quotes;
   DraftStore get drafts=>DraftStore(widget.store.db);
-  bool get dirty=>saved==null?(title.text.trim().isNotEmpty||body.text.trim().isNotEmpty||prompt.text.trim().isNotEmpty):
-    title.text.trim()!=saved!['title']||prompt.text!=saved!['prompt']||body.text!=saved!['body'];
+  bool get dirty=>saved==null?(title.text.trim().isNotEmpty||body.text.trim().isNotEmpty||prompt.text.trim().isNotEmpty||plan.isNotEmpty):
+    title.text.trim()!=saved!['title']||prompt.text!=saved!['prompt']||body.text!=saved!['body']||plan!=(saved!['plan']??'');
   Map<String,Object?>? get feedback{
     if(dirty||saved==null||(saved!['review'] as String).isEmpty)return null;
     try{return validateEssayReview(jsonDecode(saved!['review'] as String),body.text,hasPrompt:prompt.text.trim().isNotEmpty);}catch(_){return null;}
   }
   @override void dispose(){title.dispose();prompt.dispose();body.dispose();super.dispose();}
   void changed(String _)=>setState((){quotes=null;status='';});
-  bool valid()=>title.text.trim().isNotEmpty&&body.text.trim().isNotEmpty&&title.text.length<=120&&prompt.text.length<=2000&&body.text.length<=12000;
+  bool valid()=>title.text.trim().isNotEmpty&&body.text.trim().isNotEmpty&&title.text.length<=120&&prompt.text.length<=2000&&body.text.length<=12000&&plan.length<=maxWritingPlanLength;
   Future<Map<String,Object?>> persist()async{
     if(!valid())throw const FormatException('请输入标题及正文，并遵守长度限制');
-    final row=await drafts.save(draft,title.text,prompt.text,body.text);
+    final row=await drafts.save(draft,title.text,prompt.text,body.text,plan:plan);
     if(mounted)setState(()=>saved=row);
     return row;
   }
@@ -118,7 +119,7 @@ class _DraftEditorState extends State<DraftEditor>{
       const Text('每次手动保存保留一个版本。正文按换行分段；批改最多返回15条有原文依据的代表性意见。'),
       TextField(controller:title,enabled:!busy,maxLength:120,onChanged:changed,decoration:const InputDecoration(labelText:'作文标题')),
       TextField(controller:prompt,enabled:!busy,maxLength:2000,minLines:2,maxLines:5,onChanged:changed,decoration:const InputDecoration(labelText:'原作文题目或材料（可选）',helperText:'无题目不评价审题与立意分项')),
-      if(widget.initialPlan.isNotEmpty)Card(child:ExpansionTile(title:const Text('本次写作提纲与选用素材'),subtitle:const Text('仅本次编辑参考，不计入正文或批改内容'),children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(widget.initialPlan)),TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:widget.initialPlan)),icon:const Icon(Icons.copy),label:const Text('复制提纲'))])),
+      if(plan.isNotEmpty)Card(child:ExpansionTile(title:const Text('本次写作提纲与选用素材'),subtitle:const Text('随保存版本保留，不计入正文或批改内容'),children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(plan)),TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:plan)),icon:const Icon(Icons.copy),label:const Text('复制提纲'))])),
       TextField(controller:body,enabled:!busy,maxLength:12000,minLines:10,maxLines:20,onChanged:changed,decoration:const InputDecoration(border:OutlineInputBorder(),labelText:'我的作文正文')),
       Text('汉字 ${RegExp(r'[一-鿿]').allMatches(body.text).length} · ${essayParagraphs(body.text).length} 段 · ${dirty?'未保存':'已保存'}'),
       Wrap(spacing:8,children:[
@@ -178,7 +179,9 @@ class _RevisionHistoryState extends State<RevisionHistory>{
     try{if((row['review'] as String).isNotEmpty)report=validateEssayReview(jsonDecode(row['review'] as String),row['body'] as String,hasPrompt:(row['prompt'] as String).trim().isNotEmpty);}catch(_){}
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Text(row['title'] as String,style:Theme.of(context).textTheme.titleLarge),Text(row['created_at'] as String),
-      SelectableText('题目：'+(row['prompt'] as String)),SelectableText(row['body'] as String),
+      SelectableText('题目：'+(row['prompt'] as String)),
+      if((row['plan'] as String? ??'').isNotEmpty)ExpansionTile(title:const Text('此版本的写作提纲'),children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(row['plan'] as String)),TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:row['plan'] as String)),icon:const Icon(Icons.copy),label:const Text('复制历史提纲'))]),
+      SelectableText(row['body'] as String),
       TextButton.icon(onPressed:()=>Clipboard.setData(ClipboardData(text:row['body'] as String)),icon:const Icon(Icons.copy),label:const Text('复制此历史正文')),
       if(report!=null)ReviewPanel(report:report,model:row['review_model'] as String),
     ]);
