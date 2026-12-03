@@ -18,7 +18,7 @@ Map<String,Object?> validateRevision(Map<String,Object?> row){
   final id=field('id',64),draft=field('draft_id',32),title=field('title',120),prompt=field('prompt',2000,empty:true),body=field('body',12000),
     time=field('created_at',80),review=field('review',50000,empty:true),model=field('review_model',200,empty:true);
   final plan=row.containsKey('plan')?field('plan',maxWritingPlanLength,empty:true):'';
-  if(!RegExp(r'^[a-f0-9]{32}$').hasMatch(draft)||DateTime.tryParse(time)==null||
+  if(draft.length!=32||draft.contains(RegExp(r'[^a-f0-9]'))||DateTime.tryParse(time)==null||
     id!=revisionId(draft,title,prompt,body,time,plan:plan)||review.isEmpty!=model.isEmpty)throw const FormatException('作文记录标识无效');
   if(review.isNotEmpty){
     // Imported feedback is untrusted text, never executed. Full schema is validated on display.
@@ -54,4 +54,6 @@ class DraftStore{
     if(await db.update('writing_revisions',{'review':row['review'],'review_model':row['review_model']},where:'id=?',whereArgs:[row['id']])!=1)throw StateError('作文版本已不存在');
   }
   Future<void> deleteDraft(String draft)async{await db.delete('writing_revisions',where:'draft_id=?',whereArgs:[draft]);}
+}
+
 }
