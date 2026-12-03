@@ -55,5 +55,3 @@ class DraftStore{
   }
   Future<void> deleteDraft(String draft)async{await db.delete('writing_revisions',where:'draft_id=?',whereArgs:[draft]);}
 }
-
-}
