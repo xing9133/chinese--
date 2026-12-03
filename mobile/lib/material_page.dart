@@ -37,10 +37,11 @@ class _MaterialBrowserState extends State<MaterialBrowser>{
         const DropdownMenuItem(value:'',child:Text('全部适用主题')),
         for(final t in lib.topics)DropdownMenuItem(value:t,child:Text(t)),
       ],onChanged:(v)=>setState(()=>topic=v??'')),
+      TextButton.icon(onPressed:()=>setState((){query.clear();kind='';topic='';}),icon:const Icon(Icons.clear_all),label:const Text('清除全部筛选')),
       Text('找到 '+rows.length.toString()+' 组素材'),
       if(rows.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('没有匹配素材，可更换关键词或清除筛选。')),
       for(final card in rows)Card(child:ListTile(
-        title:Text(card.source.name),subtitle:Text(card.source.kind+' · '+card.topics.join(' / ')+'\n'+card.source.source),
+        title:Text(card.source.name),subtitle:Text(card.source.kind+' · '+card.topics.join(' / ')+'\n'+card.source.source,maxLines:3,overflow:TextOverflow.ellipsis),
         trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>MaterialDetail(card:card,openEssay:widget.openEssay,study:widget.study))),
       )),
     ]));
@@ -69,7 +70,7 @@ class MaterialDetail extends StatelessWidget {
       const Text('以下是原创论证段落示例，不是史料原话，也非高考真题范文。'),
       for(final u in card.guide.uses)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(u.topic,style:const TextStyle(fontWeight:FontWeight.bold)),
-        const SizedBox(height:6),SelectableText(u.paragraph,style:const TextStyle(height:1.7)),
+        const SizedBox(height:6),SelectableText(u.paragraph,style:const TextStyle(fontSize:17,height:1.8)),
         Wrap(alignment:WrapAlignment.end,children:[
           TextButton.icon(onPressed:()=>copy(context,u.paragraph),icon:const Icon(Icons.copy),label:const Text('复制示例')),
           if(study!=null)TextButton(onPressed:()async{
