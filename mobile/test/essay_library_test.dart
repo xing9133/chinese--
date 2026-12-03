@@ -69,6 +69,19 @@ void main(){
     expect(revised.singleWhere((e)=>e.id=='homeland-philosophy-01').materials.single.name,'林觉民《与妻书》');
     expect(lib.essays.expand((e)=>e.materials.map((m)=>m.name)).toSet().length,11);
   });
+  test('RC18.4.6 checks all 30 essays and exact quotation punctuation',(){
+    final lib=EssayLibrary.parse(raw,catalog);
+    expect(lib.essays.map((e)=>e.id).toSet().length,30);
+    expect(lib.essays.expand((e)=>e.refs).length,63);
+    expect(lib.essays.map((e)=>e.body).toSet().length,30);
+    for(final e in lib.essays){
+      expect(e.hanCount,greaterThan(1000));
+      for(final r in e.refs){expect(e.body,contains(r.source.quote));}
+      for(final m in RegExp('“([^”]+)”').allMatches(e.body)){
+        expect(e.refs.map((r)=>r.source.quote),contains(m.group(1)));
+      }
+    }
+  });
   test('bundled loader merges the nine offline essay packs',()async{
     final lib=await EssayLibrary.load();
     expect(lib.essays.length,30);
